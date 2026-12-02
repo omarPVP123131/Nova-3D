@@ -257,3 +257,25 @@ El filtro de cuatro muestras para superficies oblicuas es opcional y más caro:
 `GpuBackend::set_texture_quality`. Sin mipmaps no se activa; la configuración
 original permanece intacta. Es una aproximación limitada, no anisotropía de
 hardware. Detalles, pruebas y costes: `INFORME-SUELO-PULIDO.md`.
+
+### Sombras por luz (opcional)
+
+`light_shadows::LightShadow` asocia un mapa CPU con el índice de una luz
+no ambiental. `SoftwareBackend::render_scene_with_light_shadows` acepta hasta
+2 mapas, validados; `GpuBackend::set_per_light_shadows` sube esos mapas. Si se
+prefiere generarlos en GPU, `LightShadow::spec()` produce un
+`LightShadowSpec`, o se puede construir uno directamente, y
+`GpuBackend::render_per_light_shadow_maps_on_gpu` realiza dos pasadas depth
+independientes sin generar mapas CPU. Para apagar solo este modo GPU y volver
+al mapa antiguo use `clear_per_light_shadows()`; `clear_shadows()` apaga ambos.
+
+Cada mapa atenúa solo la contribución de su luz, dejando el ambiente intacto.
+Hay que actualizar los mapas cuando cambian luces, orden de las luces o escena;
+serializar configuración y render en el mismo backend. Con lista vacía en CPU
+se conserva el comportamiento legado si este estaba configurado. La ruta GPU
+recrea los mapas en cada actualización y no se ha optimizado; el máximo es 2
+mapas para hasta 8 luces de escena. Un único mapa en perspectiva no cubre una
+luz puntual 360°. El modo antiguo sigue disponible y sigue oscureciendo la
+iluminación combinada. Consulte `INFORME-SOMBRAS-POR-LUZ.md` para más límites,
+pruebas y costes. La estructura pública `GpuUniforms` cambió para añadir los
+campos de sombras; quienes la construyan manualmente deben actualizarla.

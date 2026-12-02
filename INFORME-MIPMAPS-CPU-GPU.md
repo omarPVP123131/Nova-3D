@@ -1,5 +1,7 @@
 # Mipmaps opcionales CPU/GPU
 
+> Informe histórico de la etapa anterior; para el nuevo filtro oblicuo opcional véase `INFORME-SUELO-PULIDO.md`.
+
 ## Implementación
 
 Opción compartida `texture::TextureSettings { mipmaps: true }`; apagada por defecto. CPU: `SoftwareBackend::render_scene_with_texture_settings`; GPU: `GpuBackend::set_texture_settings` y `render_with_effects`. Filtros del material independientes: nearest selecciona nivel nearest y texel nearest; bilinear usa interpolación de texel y entre niveles. LOD CPU aproximado mediante diferencias de UV perspectiva en vecinos de bloques 2×2 y escala en texels; GPU usa derivadas implícitas de su sampler. Puede haber diferencias en los bordes, niveles y dispositivos. Snap se aplica antes del clipping en la API de efectos. Con CPU MSAA LOD usa resolución interna supersampleada, sin equivalente GPU. No se promete paridad exacta ni se ha probado GPU física.

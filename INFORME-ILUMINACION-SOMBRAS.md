@@ -1,5 +1,7 @@
 # Auditoría: iluminación y sombras CPU/GPU
 
+> Informe histórico. Para el nuevo modo opcional de dos mapas por luz, véase `INFORME-SOMBRAS-POR-LUZ.md`.
+
 ## Resumen
 
 La implementación anterior ya tenía luces ambientales, direccionales, puntuales y focos, un mapa de sombras CPU y un depth pass GPU. Esto no introduce un nuevo sistema completo de sombras. En cambio, se corrigieron dos divergencias reales del shader GPU y se agregaron pruebas y una escena determinista para comparar las rutas:

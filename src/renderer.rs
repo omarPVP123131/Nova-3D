@@ -57,7 +57,7 @@ impl SoftwareBackend {
     /// For MSAA, the existing CPU snap grid is in supersampled pixels.
     pub fn render_scene_with_retro(&self, scene: &Scene, camera: &Camera, settings: crate::retro_style::RetroSettings) -> Framebuffer {
         let settings = settings.normalized();
-        let mut frame = self.render_scene_with_snap_impl(scene, camera, settings.vertex_snap, true, crate::fog::FogSettings::default(), false, false);
+        let mut frame = self.render_scene_with_snap_impl(scene, camera, settings.vertex_snap, true, crate::fog::FogSettings::default(), false, false, &[]);
         crate::retro_style::apply_color_settings(&mut frame, settings);
         frame
     }
@@ -65,7 +65,7 @@ impl SoftwareBackend {
     /// resolve and before retro color quantization; GPU currently uses 1 sample.
     pub fn render_scene_with_effects(&self, scene: &Scene, camera: &Camera, settings: crate::retro_style::RetroSettings, fog: crate::fog::FogSettings) -> Framebuffer {
         let settings = settings.normalized();
-        let mut frame = self.render_scene_with_snap_impl(scene, camera, settings.vertex_snap, true, fog, false, false);
+        let mut frame = self.render_scene_with_snap_impl(scene, camera, settings.vertex_snap, true, fog, false, false, &[]);
         crate::retro_style::apply_color_settings(&mut frame, settings);
         frame
     }
@@ -89,6 +89,7 @@ impl SoftwareBackend {
             fog,
             textures.mipmaps,
             false,
+            &[],
         );
         crate::retro_style::apply_color_settings(&mut frame, settings);
         frame
@@ -101,19 +102,46 @@ impl SoftwareBackend {
     ) -> Framebuffer {
         let settings = settings.normalized();
         let mut frame = self.render_scene_with_snap_impl(scene, camera, settings.vertex_snap,
-            true, fog, quality.mipmaps, quality.mipmaps && quality.anisotropic_4x);
+            true, fog, quality.mipmaps, quality.mipmaps && quality.anisotropic_4x, &[]);
         crate::retro_style::apply_color_settings(&mut frame, settings);
         frame
+    }
+    /// Render up to two validated, independently assigned direct-light maps.
+    /// When nonempty these override legacy combined-light shadows. Gouraud
+    /// switches to per-fragment Phong for this mode.
+    pub fn render_scene_with_light_shadows(
+        &self,
+        scene: &Scene,
+        camera: &Camera,
+        settings: crate::retro_style::RetroSettings,
+        fog: crate::fog::FogSettings,
+        quality: crate::texture::TextureQuality,
+        shadows: &[crate::light_shadows::LightShadow],
+    ) -> Result<Framebuffer, &'static str> {
+        crate::light_shadows::validate(scene, shadows)?;
+        let settings = settings.normalized();
+        let mut frame = self.render_scene_with_snap_impl(
+            scene,
+            camera,
+            settings.vertex_snap,
+            true,
+            fog,
+            quality.mipmaps,
+            quality.mipmaps && quality.anisotropic_4x,
+            shadows,
+        );
+        crate::retro_style::apply_color_settings(&mut frame, settings);
+        Ok(frame)
     }
     /// Render with optional screen-space vertex snapping, in internal pixels.
     /// Values outside 0.01–64 pixels (or non-finite) disable snapping. This is an artistic effect,
     /// not accurate PS1 emulation; it may create visible seams and jitter.
     pub fn render_scene_with_vertex_snap(&self, scene: &Scene, camera: &Camera, snap: f32) -> Framebuffer {
-        self.render_scene_with_snap_impl(scene, camera, snap, false, crate::fog::FogSettings::default(), false, false)
+        self.render_scene_with_snap_impl(scene, camera, snap, false, crate::fog::FogSettings::default(), false, false, &[])
     }
     // The shared settings API snaps before clipping to match the GPU vertex
     // stage. The old public method keeps its original after-clipping behavior.
-    fn render_scene_with_snap_impl(&self, scene: &Scene, camera: &Camera, snap: f32, before_clip: bool, fog: crate::fog::FogSettings, mipmaps: bool, anisotropic: bool) -> Framebuffer {
+    fn render_scene_with_snap_impl(&self, scene: &Scene, camera: &Camera, snap: f32, before_clip: bool, fog: crate::fog::FogSettings, mipmaps: bool, anisotropic: bool, light_shadows: &[crate::light_shadows::LightShadow]) -> Framebuffer {
         let snap = if snap.is_finite() && (0.01..=64.0).contains(&snap) { snap } else { 0.0 };
         let scale = self.msaa.max(1);
         let iw = self.width * scale;
@@ -278,6 +306,24 @@ impl SoftwareBackend {
             _ => None,
         };
 
+        let per_light: Vec<(usize, ShadowCtx<'_>)> = light_shadows
+            .iter()
+            .map(|s| {
+                (
+                    s.light_index,
+                    ShadowCtx {
+                        map: &s.depth,
+                        width: s.width,
+                        height: s.height,
+                        light_vp: s.light_vp,
+                        bias: s.bias,
+                        pcf: s.pcf,
+                        darkness: s.darkness,
+                    },
+                )
+            })
+            .collect();
+
         let mip_chains: Vec<Option<&[crate::texture::Texture]>> =
             if mipmaps && self.mode == RenderMode::Shaded {
                 materials
@@ -290,7 +336,7 @@ impl SoftwareBackend {
 
         let chunk = (iw * self.band_height) as usize;
         let mode = self.mode;
-        let sc_ref = sc.as_ref();
+        let sc_ref = if per_light.is_empty() { sc.as_ref() } else { None };
         fb.pixels
             .par_chunks_mut(chunk)
             .enumerate()
@@ -309,6 +355,7 @@ impl SoftwareBackend {
                     sc_ref,
                     &mip_chains,
                     anisotropic,
+                    &per_light,
                 );
             });
 
