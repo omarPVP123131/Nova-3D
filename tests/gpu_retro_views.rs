@@ -2,8 +2,10 @@
 #![cfg(feature="gpu")]
 use nova3d::gpu_backend::GpuBackend;
 use nova3d::retro_style::RetroSettings;
+use nova3d::fog::FogSettings;
+use nova3d::Color;
 
-fn rendered_bytes(gpu: &GpuBackend, w: u32, h: u32, cfg: RetroSettings) -> Vec<[u8;4]> {
+fn rendered_bytes(gpu: &GpuBackend, w: u32, h: u32, cfg: RetroSettings, fog: FogSettings) -> Vec<[u8;4]> {
     let (scene,cam)=nova3d::showcase::showcase_scene(w as f32/h as f32);
     let intermediate=gpu.create_intermediate_color(w,h);
     let output=gpu.device.create_texture(&wgpu::TextureDescriptor {
@@ -16,7 +18,7 @@ fn rendered_bytes(gpu: &GpuBackend, w: u32, h: u32, cfg: RetroSettings) -> Vec<[
         mip_level_count:1,sample_count:1,dimension:wgpu::TextureDimension::D2,format:wgpu::TextureFormat::Depth32Float,
         usage:wgpu::TextureUsages::RENDER_ATTACHMENT,view_formats:&[],
     });
-    gpu.render_retro_to_views(&scene,&cam,&intermediate,&depth.create_view(&Default::default()),&output.create_view(&Default::default()),wgpu::TextureFormat::Rgba8Unorm,w,h,cfg).unwrap();
+    gpu.render_effects_to_views(&scene,&cam,&intermediate,&depth.create_view(&Default::default()),&output.create_view(&Default::default()),wgpu::TextureFormat::Rgba8Unorm,w,h,cfg,fog).unwrap();
     let stride=(w*4+255)&!255;
     let buffer=gpu.device.create_buffer(&wgpu::BufferDescriptor { label:None,size:(stride*h) as u64,usage:wgpu::BufferUsages::MAP_READ|wgpu::BufferUsages::COPY_DST,mapped_at_creation:false });
     let mut encoder=gpu.device.create_command_encoder(&Default::default());
@@ -39,11 +41,13 @@ fn direct_view_matches_offscreen_after_target_resize() {
     let gpu=GpuBackend::new(96,72).unwrap();
     let cfg=RetroSettings { vertex_snap:1.0, ..RetroSettings::classic() };
     for (w,h) in [(96,72),(73,55)] {
-        let via_view=rendered_bytes(&gpu,w,h,cfg);
+        for fog in [FogSettings::default(), FogSettings {enabled:true,color:Color::rgb(0.5,0.6,0.7),start:2.,end:14.,opacity:0.8}] {
+        let via_view=rendered_bytes(&gpu,w,h,cfg,fog);
         let reference_gpu=GpuBackend::new(w,h).unwrap();
         let (scene,cam)=nova3d::showcase::showcase_scene(w as f32/h as f32);
-        let reference=reference_gpu.render_with_retro(&scene,&cam,cfg);
+        let reference=reference_gpu.render_with_effects(&scene,&cam,cfg,fog);
         let expected:Vec<_>=reference.pixels.iter().map(|p|p.color).collect();
         assert_eq!(via_view,expected,"direct-view / offscreen differ at {w}x{h}");
+        }
     }
 }

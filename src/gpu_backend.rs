@@ -345,6 +345,12 @@ mod inner {
         pub shadow_params2: [f32; 4],
         /// x = snap in pixels, yz = actual render target dimensions.
         pub retro: [f32; 4],
+        /// start, end, maximum opacity, enabled.
+        pub fog: [f32; 4],
+        /// fog RGB, orthographic flag.
+        pub fog_color: [f32; 4],
+        /// near, far; remaining components unused.
+        pub fog_camera: [f32; 4],
     }
 
     // ---- WGSL Shader (mirrors src/shader.rs + src/material.rs) ----
@@ -379,6 +385,9 @@ struct Uniforms {
     shadow_params: vec4<f32>,          // x=bias y=darkness z=pcf w=map_w
     shadow_params2: vec4<f32>,         // x=map_h
     retro: vec4<f32>,                  // x=snap, yz=target dimensions
+    fog: vec4<f32>,                    // start, end, opacity, enabled
+    fog_color: vec4<f32>,              // rgb and orthographic flag
+    fog_camera: vec4<f32>,             // near, far
 };
 
 @group(0) @binding(0) var<uniform> u: Uniforms;
@@ -569,7 +578,21 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         result = result * sh + result * (1.0 - sh) * 0.3;
     }
 
-    return vec4<f32>(clamp(result, vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
+    var rgb = clamp(result, vec3<f32>(0.0), vec3<f32>(1.0));
+    if (u.fog.w > 0.5 && u.fog.z > 0.0) {
+        // Fragment builtin position.z is actual window depth in [0,1], not
+        // the synthetic 0.5 returned by the legacy CPU readback method.
+        let depth = in.clip_position.z;
+        let near = u.fog_camera.x;
+        let far = u.fog_camera.y;
+        var distance = near * far / (far - depth * (far - near));
+        if (u.fog_color.w > 0.5) { distance = near + depth * (far - near); }
+        let factor = clamp((distance - u.fog.x) / (u.fog.y - u.fog.x), 0.0, 1.0) * u.fog.z;
+        // CPU's fog reads the already-quantized RGBA8 raster color.
+        rgb = floor(rgb * 255.0 + vec3<f32>(0.5)) / 255.0;
+        rgb = mix(rgb, u.fog_color.rgb, factor);
+    }
+    return vec4<f32>(rgb, 1.0);
 }
 "#;
 
@@ -1939,7 +1962,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             format: wgpu::TextureFormat,
         ) {
             self.with_main_pipelines(format, |pipes| {
-                let encoder = self.encode_frame(scene, camera, color, depth, pipes, crate::retro_style::RetroSettings::default(), self.width, self.height);
+                let encoder = self.encode_frame(scene, camera, color, depth, pipes, crate::retro_style::RetroSettings::default(), self.width, self.height, crate::fog::FogSettings::default());
                 self.queue.submit(Some(encoder.finish()));
             });
         }
@@ -2036,7 +2059,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 
             self.with_main_pipelines(TARGET_FORMAT, |pipes| {
                 let mut encoder =
-                    self.encode_frame(scene, camera, scene_color, depth, pipes, crate::retro_style::RetroSettings::default(), width, height);
+                    self.encode_frame(scene, camera, scene_color, depth, pipes, crate::retro_style::RetroSettings::default(), width, height, crate::fog::FogSettings::default());
                 let bind_group = self.fx_bind_group_for(scene_color);
                 {
                     let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -2086,7 +2109,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 
             self.with_main_pipelines(TARGET_FORMAT, |pipes| {
                 let mut encoder =
-                    self.encode_frame(scene, camera, &self.texture_view, &self.depth_view, pipes, crate::retro_style::RetroSettings::default(), self.width, self.height);
+                    self.encode_frame(scene, camera, &self.texture_view, &self.depth_view, pipes, crate::retro_style::RetroSettings::default(), self.width, self.height, crate::fog::FogSettings::default());
 
                 // Fullscreen pass: textura de escena → efectos.
                 {
@@ -2126,6 +2149,18 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             out: &wgpu::TextureView, out_format: wgpu::TextureFormat,
             width: u32, height: u32, settings: crate::retro_style::RetroSettings,
         ) -> Result<(), String> {
+            self.render_effects_to_views(scene, camera, scene_color, depth, out, out_format, width, height, settings, crate::fog::FogSettings::default())
+        }
+
+        /// Render shared distance fog + retro to distinct views without readback.
+        /// Same target/format constraints as render_retro_to_views.
+        pub fn render_effects_to_views(
+            &self, scene: &Scene, camera: &Camera,
+            scene_color: &wgpu::TextureView, depth: &wgpu::TextureView,
+            out: &wgpu::TextureView, out_format: wgpu::TextureFormat,
+            width: u32, height: u32, settings: crate::retro_style::RetroSettings,
+            fog: crate::fog::FogSettings,
+        ) -> Result<(), String> {
             if width == 0 || height == 0 { return Err("retro target dimensions must be nonzero".into()); }
             if !matches!(out_format, wgpu::TextureFormat::Rgba8Unorm | wgpu::TextureFormat::Bgra8Unorm) {
                 return Err(format!("retro needs linear RGBA8/BGRA8 output, got {out_format:?}"));
@@ -2135,7 +2170,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             self.queue.write_buffer(&self.fx_uniform_buffer, 0, bytemuck::bytes_of(&uniforms));
             let pipeline = self.fx_pipeline_for(out_format);
             self.with_main_pipelines(TARGET_FORMAT, |pipes| {
-                let mut encoder = self.encode_frame(scene, camera, scene_color, depth, pipes, settings, width, height);
+                let mut encoder = self.encode_frame(scene, camera, scene_color, depth, pipes, settings, width, height, fog);
                 let bind_group = self.fx_bind_group_for(scene_color);
                 {
                     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -2158,12 +2193,18 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
         /// Offscreen retro render and synchronous readback. GPU alpha/depth
         /// retain the existing backend limitations (opaque / placeholder depth).
         pub fn render_with_retro(&self, scene: &Scene, camera: &Camera, settings: crate::retro_style::RetroSettings) -> Framebuffer {
+            self.render_with_effects(scene, camera, settings, crate::fog::FogSettings::default())
+        }
+
+        /// Offscreen fog + retro render, with synchronous RGBA readback.
+        /// The returned depth still has the legacy placeholder value.
+        pub fn render_with_effects(&self, scene: &Scene, camera: &Camera, settings: crate::retro_style::RetroSettings, fog: crate::fog::FogSettings) -> Framebuffer {
             let settings = settings.normalized();
             let uniforms = GpuFxUniforms { params: [0.0; 4], dims: [self.width as f32, self.height as f32, settings.color_bits as f32, if settings.dither {1.0} else {0.0}] };
             self.queue.write_buffer(&self.fx_uniform_buffer, 0, bytemuck::bytes_of(&uniforms));
             let pipeline = self.fx_pipeline_for(TARGET_FORMAT);
             self.with_main_pipelines(TARGET_FORMAT, |pipes| {
-                let mut encoder = self.encode_frame(scene, camera, &self.texture_view, &self.depth_view, pipes, settings, self.width, self.height);
+                let mut encoder = self.encode_frame(scene, camera, &self.texture_view, &self.depth_view, pipes, settings, self.width, self.height, fog);
                 let bind_group = self.fx_bind_group_for(&self.texture_view);
                 {
                     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -2239,7 +2280,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                     &self.texture_view,
                     &self.depth_view,
                     pipes,
-                    crate::retro_style::RetroSettings::default(), self.width, self.height,
+                    crate::retro_style::RetroSettings::default(), self.width, self.height, crate::fog::FogSettings::default(),
                 );
                 self.readback_texture(scene, &self.texture, encoder)
             })
@@ -2258,6 +2299,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             retro: crate::retro_style::RetroSettings,
             target_width: u32,
             target_height: u32,
+            fog: crate::fog::FogSettings,
         ) -> wgpu::CommandEncoder {
             // Prune resources no longer referenced by the current scene.
             let active: HashSet<(u64, FilterMode)> = scene.objects.iter().map(|object| {
@@ -2300,6 +2342,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             // La VP de la luz NO lleva el puente de profundidad: el shader
             // replica shadow_factor (ndc z ∈ [-1,1] → *0.5+0.5 como el CPU).
             let lm = sh_lvp.m;
+            let fog = fog.validated(camera);
             let mut uniforms = GpuUniforms {
                 view_proj: [
                     [m[0], m[4], m[8], m[12]],
@@ -2322,6 +2365,9 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                 shadow_params: [sh_bias, sh_dark, sh_pcf as f32, sh_w as f32],
                 shadow_params2: [sh_h as f32, 0.0, 0.0, 0.0],
                 retro: [retro.normalized().vertex_snap, target_width as f32, target_height as f32, 0.0],
+                fog: fog.map_or([0.0; 4], |f| [f.start, f.end, f.opacity, 1.0]),
+                fog_color: fog.map_or([0.0; 4], |f| [f.color.r, f.color.g, f.color.b, if camera.ortho.is_some() {1.0} else {0.0}]),
+                fog_camera: [camera.near, camera.far, 0.0, 0.0],
             };
 
             for (i, light) in scene.lights.iter().enumerate().take(MAX_LIGHTS) {
