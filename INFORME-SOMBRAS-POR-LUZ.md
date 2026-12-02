@@ -1,5 +1,7 @@
 # Sombras asociadas a dos luces
 
+> Se incorporó después una caché opcional de mapas; su uso y mediciones están en `INFORME-CACHE-SOMBRAS.md`. La ruta de generación forzada aquí descrita sigue disponible.
+
 ## Alcance y API
 
 Modo opcional nuevo con hasta **dos mapas de sombra**, uno por luz no ambiental; hasta ocho luces de escena. Se valida índice, duplicados, dimensiones, datos, parámetros finitos, PCF 1/3/5 y límites de textura GPU. La sombra reduce difuso y especular de esa luz antes de sumar y limitar, sin oscurecer ambiente ni la otra luz. Es distinto del modo legado, que sigue operando sin cambios y oscurece la suma completa con suelo del 30 %.

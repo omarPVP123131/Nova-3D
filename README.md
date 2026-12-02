@@ -279,3 +279,22 @@ luz puntual 360°. El modo antiguo sigue disponible y sigue oscureciendo la
 iluminación combinada. Consulte `INFORME-SOMBRAS-POR-LUZ.md` para más límites,
 pruebas y costes. La estructura pública `GpuUniforms` cambió para añadir los
 campos de sombras; quienes la construyan manualmente deben actualizarla.
+
+### Caché opcional de mapas de sombra
+
+`light_shadows::CpuShadowCache` conserva hasta dos mapas CPU; llame a `update`
+con la escena y pares `(LightShadowSpec, Camera)` actuales, y pase `maps()` a
+`render_scene_with_light_shadows`. GPU ofrece
+`GpuBackend::update_per_light_shadow_maps_cached(&scene, &specs)` y reutiliza
+sus texturas incluso cuando debe regenerar profundidad. Ambas devuelven
+`ShadowUpdateStats` con mapas renderizados, reutilizados y recursos de mapa
+creados; no cuenta todas las asignaciones del proceso.
+
+Es una **opción**, no un cambio automático. Hay que llamar a `update` antes de
+renderizar tras cambios y actualizar la cámara/matriz de luz cuando esta se
+mueva: la caché no deduce una cámara a partir de la posición de una luz.
+Compara exactamente posiciones, índices y transformaciones, a costo lineal en
+geometría y con una copia retenida; cambios geométricos regeneran ambos mapas.
+El lote estático GPU sigue congelado: reconstruirlo al modificar esos objetos.
+Serializar todas las operaciones GPU. Consulte `INFORME-CACHE-SOMBRAS.md` para
+limitaciones, pruebas y mediciones; no siempre mejora el tiempo de cuadro.

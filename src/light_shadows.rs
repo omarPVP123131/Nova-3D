@@ -90,3 +90,193 @@ pub fn validate(scene: &Scene, maps: &[LightShadow]) -> Result<(), &'static str>
     }
     Ok(())
 }
+
+/// Exact per-update accounting; a regenerated CPU map has a new depth vector,
+/// whereas GPU maps can be regenerated into an existing texture.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ShadowUpdateStats {
+    pub rendered: usize,
+    pub reused: usize,
+    pub allocated: usize,
+}
+
+// Exact snapshots, not probabilistic hashes. Normals, UVs, materials and light
+// colors do not change the depth-only geometry. Public mesh vectors can be
+// edited without revision notifications, so checking costs O(vertices+indices)
+// and retains a copy; this is an intentional correctness/space tradeoff.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct GeometrySnapshot(Vec<ObjectGeometry>);
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ObjectGeometry {
+    transform: [u32; 16],
+    vertices: Vec<[u32; 3]>,
+    indices: Vec<u32>,
+}
+impl GeometrySnapshot {
+    /// Compare without allocating a new copy on unchanged frames.
+    pub(crate) fn matches(&self, scene: &Scene) -> bool {
+        self.0.len() == scene.objects.len()
+            && self.0.iter().zip(&scene.objects).all(|(saved, obj)| {
+                saved
+                    .transform
+                    .iter()
+                    .zip(obj.transform.m.iter())
+                    .all(|(a, b)| *a == b.to_bits())
+                    && saved.indices == obj.mesh.indices
+                    && saved.vertices.len() == obj.mesh.vertices.len()
+                    && saved.vertices.iter().zip(&obj.mesh.vertices).all(|(a, b)| {
+                        *a == [
+                            b.position.x.to_bits(),
+                            b.position.y.to_bits(),
+                            b.position.z.to_bits(),
+                        ]
+                    })
+            })
+    }
+    pub(crate) fn capture(scene: &Scene) -> Self {
+        Self(
+            scene
+                .objects
+                .iter()
+                .map(|obj| ObjectGeometry {
+                    transform: obj.transform.m.map(f32::to_bits),
+                    vertices: obj
+                        .mesh
+                        .vertices
+                        .iter()
+                        .map(|v| {
+                            [
+                                v.position.x.to_bits(),
+                                v.position.y.to_bits(),
+                                v.position.z.to_bits(),
+                            ]
+                        })
+                        .collect(),
+                    indices: obj.mesh.indices.clone(),
+                })
+                .collect(),
+        )
+    }
+}
+pub(crate) fn same_projection(a: Mat4, b: Mat4) -> bool {
+    a.m.iter()
+        .zip(b.m.iter())
+        .all(|(a, b)| a.to_bits() == b.to_bits())
+}
+
+/// Optional exact-invalidation cache of CPU depth maps. Reuses unchanged maps;
+/// geometry edits invalidate all maps, while changing one projection or size
+/// refreshes only that light. Sampling parameters do not regenerate depth.
+/// Call `update` again before rendering after any relevant scene change. The
+/// caller must supply the current camera and recompute it when lights move.
+#[derive(Default)]
+pub struct CpuShadowCache {
+    geometry: Option<GeometrySnapshot>,
+    maps: Vec<LightShadow>,
+}
+impl CpuShadowCache {
+    pub fn new() -> Self {
+        Self::default()
+    }
+    pub fn maps(&self) -> &[LightShadow] {
+        &self.maps
+    }
+    /// Drop cached geometry and maps; legacy shadows are unaffected.
+    pub fn clear(&mut self) {
+        self.geometry = None;
+        self.maps.clear();
+    }
+    /// Validate all inputs before modifying the cache. `views` consists of a
+    /// descriptor and its exact camera; regenerate after a light moves.
+    pub fn update(
+        &mut self,
+        scene: &Scene,
+        views: &[(LightShadowSpec, crate::Camera)],
+    ) -> Result<ShadowUpdateStats, &'static str> {
+        use crate::{Backend, RenderMode, SoftwareBackend};
+        let specs: Vec<_> = views.iter().map(|(s, _)| *s).collect();
+        validate_specs(scene, &specs)?;
+        if views
+            .iter()
+            .any(|(s, c)| !same_projection(s.light_vp, c.view_projection()))
+        {
+            return Err("shadow camera and light projection differ");
+        }
+        if views.is_empty() {
+            self.clear();
+            return Ok(ShadowUpdateStats::default());
+        }
+        let same_geometry = self.geometry.as_ref().is_some_and(|g| g.matches(scene));
+        let replacement_geometry = if same_geometry {
+            None
+        } else {
+            Some(GeometrySnapshot::capture(scene))
+        };
+        let mut old = std::mem::take(&mut self.maps);
+        let mut updated = Vec::with_capacity(views.len());
+        let mut stats = ShadowUpdateStats::default();
+        for (spec, camera) in views {
+            let position = old.iter().position(|m| m.light_index == spec.light_index);
+            let previous = position.map(|i| old.swap_remove(i));
+            let mut map = if let Some(mut m) = previous {
+                if same_geometry
+                    && m.width == spec.width
+                    && m.height == spec.height
+                    && same_projection(m.light_vp, spec.light_vp)
+                {
+                    stats.reused += 1;
+                    m.bias = spec.bias;
+                    m.pcf = spec.pcf;
+                    m.darkness = spec.darkness;
+                    m
+                } else {
+                    stats.rendered += 1;
+                    stats.allocated += 1;
+                    let mut r = SoftwareBackend::new(spec.width, spec.height);
+                    r.mode = RenderMode::Depth;
+                    m.depth = r
+                        .render_scene(scene, camera)
+                        .pixels
+                        .iter()
+                        .map(|p| p.depth)
+                        .collect();
+                    m.width = spec.width;
+                    m.height = spec.height;
+                    m.light_vp = spec.light_vp;
+                    m.bias = spec.bias;
+                    m.pcf = spec.pcf;
+                    m.darkness = spec.darkness;
+                    m
+                }
+            } else {
+                stats.rendered += 1;
+                stats.allocated += 1;
+                let mut r = SoftwareBackend::new(spec.width, spec.height);
+                r.mode = RenderMode::Depth;
+                LightShadow {
+                    light_index: spec.light_index,
+                    depth: r
+                        .render_scene(scene, camera)
+                        .pixels
+                        .iter()
+                        .map(|p| p.depth)
+                        .collect(),
+                    width: spec.width,
+                    height: spec.height,
+                    light_vp: spec.light_vp,
+                    bias: spec.bias,
+                    pcf: spec.pcf,
+                    darkness: spec.darkness,
+                }
+            };
+            // In particular, keep the caller's current light index after reorder.
+            map.light_index = spec.light_index;
+            updated.push(map);
+        }
+        if let Some(geometry) = replacement_geometry {
+            self.geometry = Some(geometry);
+        }
+        self.maps = updated;
+        Ok(stats)
+    }
+}
