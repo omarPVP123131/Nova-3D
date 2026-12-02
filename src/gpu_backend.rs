@@ -204,6 +204,7 @@ mod inner {
     #[derive(Default)]
     struct TextureCache {
         mipmaps_enabled: bool,
+        anisotropic_4x: bool,
         views: HashMap<u64, Arc<wgpu::TextureView>>,
         bindings: HashMap<(u64, FilterMode), Arc<wgpu::BindGroup>>,
     }
@@ -483,7 +484,24 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
     // base = textura * albedo (la textura blanca 1x1 equivale a "sin textura")
     let uv_flipped = vec2<f32>(in.uv.x, 1.0 - in.uv.y);
-    let tex = textureSample(t_diffuse, s_diffuse, uv_flipped);
+    // Derivatives are evaluated uniformly. Manual four-tap approximation keeps
+    // the CPU/GPU algorithm comparable instead of relying on driver anisotropy.
+    let uv_dx = dpdx(uv_flipped);
+    let uv_dy = dpdy(uv_flipped);
+    let dimensions = vec2<f32>(textureDimensions(t_diffuse));
+    let rx = length(uv_dx * dimensions);
+    let ry = length(uv_dy * dimensions);
+    let major_len = max(rx, ry);
+    let minor_len = min(rx, ry);
+    let axis = select(uv_dy, uv_dx, rx >= ry);
+    let lod = log2(max(max(minor_len, major_len * 0.25), 1.0));
+    var tex = textureSample(t_diffuse, s_diffuse, uv_flipped);
+    if (u.retro.w > 0.5 && major_len > 1.0) {
+        tex = (textureSampleLevel(t_diffuse, s_diffuse, uv_flipped + axis * -0.375, lod)
+             + textureSampleLevel(t_diffuse, s_diffuse, uv_flipped + axis * -0.125, lod)
+             + textureSampleLevel(t_diffuse, s_diffuse, uv_flipped + axis * 0.125, lod)
+             + textureSampleLevel(t_diffuse, s_diffuse, uv_flipped + axis * 0.375, lod)) * 0.25;
+    }
     let base = tex.rgb * in.color.rgb;
 
     var result = vec3<f32>(0.0, 0.0, 0.0);
@@ -1822,6 +1840,13 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
         /// Apply the same texture configuration accepted by the CPU effects API.
         pub fn set_texture_settings(&self, settings: crate::texture::TextureSettings) {
             self.set_mipmaps_enabled(settings.mipmaps);
+            self.texture_cache.write().unwrap().anisotropic_4x = false;
+        }
+
+        /// Optional bounded four-tap filtering; only active when mipmaps are enabled.
+        pub fn set_texture_quality(&self, quality: crate::texture::TextureQuality) {
+            self.set_mipmaps_enabled(quality.mipmaps);
+            self.texture_cache.write().unwrap().anisotropic_4x = quality.anisotropic_4x;
         }
 
         pub fn mipmaps_enabled(&self) -> bool {
@@ -2372,7 +2397,10 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                 ],
                 shadow_params: [sh_bias, sh_dark, sh_pcf as f32, sh_w as f32],
                 shadow_params2: [sh_h as f32, 0.0, 0.0, 0.0],
-                retro: [retro.normalized().vertex_snap, target_width as f32, target_height as f32, 0.0],
+                retro: [retro.normalized().vertex_snap, target_width as f32, target_height as f32, {
+                    let cache = self.texture_cache.read().unwrap();
+                    if cache.mipmaps_enabled && cache.anisotropic_4x { 1.0 } else { 0.0 }
+                }],
                 fog: fog.map_or([0.0; 4], |f| [f.start, f.end, f.opacity, 1.0]),
                 fog_color: fog.map_or([0.0; 4], |f| [f.color.r, f.color.g, f.color.b, if camera.ortho.is_some() {1.0} else {0.0}]),
                 fog_camera: [camera.near, camera.far, 0.0, 0.0],
