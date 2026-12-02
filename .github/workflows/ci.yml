@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache build artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Format check
+        run: cargo fmt --all -- --check
+
+      - name: Clippy (-D warnings)
+        run: cargo clippy --release --all-targets -- -D warnings
+
+      - name: Unit + integration + property tests
+        run: cargo test --release
+
+      - name: Heavy / benchmark tests
+        run: cargo test --release -- --ignored
+
+      - name: Render smoke test
+        run: cargo run --release -- --size 256x192 --out ci_smoke.png
+
+  platform-smoke:
+    name: Core + GPU compile (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Linux window dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libx11-dev libxkbcommon-dev libwayland-dev
+      - name: Unit and integration tests
+        run: cargo test --locked --lib --tests
+      - name: GPU feature tests (adapter tests remain ignored)
+        run: cargo test --locked --features gpu --lib --tests
+      - name: Compile GPU window example
+        run: cargo check --locked --features gpu --example gpu_window
+      - name: Validate WGSL without a GPU
+        run: cargo run --locked --example wgsl_check
+
+  gpu-software-smoke:
+    name: Vulkan software + virtual X11
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install software Vulkan and virtual display
+        run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers libvulkan1 xvfb xauth libx11-dev libxkbcommon-dev libwayland-dev
+      - name: Run texture regression and present frames
+        shell: bash
+        run: |
+          for f in /usr/share/vulkan/icd.d/lvp_icd*.json; do
+            if [ -f "$f" ]; then export VK_ICD_FILENAMES="$f"; break; fi
+          done
+          test -n "${VK_ICD_FILENAMES:-}"
+          export WGPU_BACKEND=vulkan WGPU_ADAPTER_NAME=llvmpipe
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          chmod 700 "$XDG_RUNTIME_DIR"
+          cargo test --locked --features gpu --test gpu_texture_regression -- --ignored --test-threads=1
+          cargo test --locked --features gpu --test gpu_mipmap_regression -- --ignored --test-threads=1
+          xvfb-run -a cargo run --locked --features gpu --example gpu_window -- --frames=10 --mipmaps
+          xvfb-run -a cargo run --release --locked --example window_demo -- legacy --frames=10
