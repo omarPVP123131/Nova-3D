@@ -298,3 +298,12 @@ geometría y con una copia retenida; cambios geométricos regeneran ambos mapas.
 El lote estático GPU sigue congelado: reconstruirlo al modificar esos objetos.
 Serializar todas las operaciones GPU. Consulte `INFORME-CACHE-SOMBRAS.md` para
 limitaciones, pruebas y mediciones; no siempre mejora el tiempo de cuadro.
+
+### Diagnóstico automático para equipos reales
+
+`examples/diagnostico_equipo.rs` abre una escena con cámara fija, mide CPU y
+GPU automáticamente, y guarda un único ZIP con informe y capturas en la misma
+carpeta del ejecutable. La carpeta se intenta abrir al terminar. Controles
+opcionales B/N/S/C/F y Escape después de medir; no se necesitan para generar
+el informe. Consulta `INFORME-DIAGNOSTICO-EQUIPO.md` para metodología, datos
+recogidos y límites. Los ejecutables distribuidos están fuera del repositorio.
