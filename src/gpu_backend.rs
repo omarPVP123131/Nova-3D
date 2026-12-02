@@ -69,7 +69,7 @@
 //!
 //! Known limitations (removed incrementally in later roadmap phases):
 //! - mipmaps are optional and generated on the CPU during upload; off by default
-//! - no anisotropic filtering on the GPU path
+//! - optional bounded 4-tap oblique filtering (not hardware anisotropy)
 //! - Independently created textures are distinct even if their pixels match;
 //!   clone a texture to share its CPU pixels and GPU resource.
 //! - no frustum culling (the GPU clips triangles anyway — perf only, not looks)
@@ -173,6 +173,8 @@ mod inner {
         shadow_layout: wgpu::BindGroupLayout,
         /// Estado de sombras: matriz de la luz + parámetros + bind group.
         shadow: RwLock<ShadowState>,
+        /// Optional maps indexed to lights, independent of the legacy map.
+        light_shadows: RwLock<Vec<(usize, ShadowState)>>,
         /// Pipeline depth-only del shadow pass GPU (M7-96).
         shadow_pipeline: wgpu::RenderPipeline,
         /// Textura de salida del pass de efectos (M7-98, camino offscreen).
@@ -230,6 +232,7 @@ mod inner {
     /// (la misma pasada `RenderMode::Depth` que usa el software renderer) y la
     /// GPU lo muestrea en el fragment shader con la matemática EXACTA de
     /// `rasterizer::shadow_factor`.
+    #[derive(Clone)]
     struct ShadowState {
         /// Matriz luz-view-projection del motor (row-major, NDC z ∈ [-1,1]).
         /// SIN el puente de profundidad: el shader hace su propio remapeo.
@@ -344,6 +347,11 @@ mod inner {
         pub shadow_params: [f32; 4],
         /// x = map_height (yzw padding).
         pub shadow_params2: [f32; 4],
+        pub shadow2_light_vp: [[f32; 4]; 4],
+        pub shadow2_params: [f32; 4],
+        pub shadow2_params2: [f32; 4],
+        /// enabled, light index 0, light index 1, number of maps
+        pub per_light: [u32; 4],
         /// x = snap in pixels, yz = actual render target dimensions.
         pub retro: [f32; 4],
         /// start, end, maximum opacity, enabled.
@@ -385,6 +393,10 @@ struct Uniforms {
     shadow_light_vp: mat4x4<f32>,      // luz VP (z ∈ [-1,1], sin puente)
     shadow_params: vec4<f32>,          // x=bias y=darkness z=pcf w=map_w
     shadow_params2: vec4<f32>,         // x=map_h
+    shadow2_light_vp: mat4x4<f32>,
+    shadow2_params: vec4<f32>,
+    shadow2_params2: vec4<f32>,
+    per_light: vec4<u32>,
     retro: vec4<f32>,                  // x=snap, yz=target dimensions
     fog: vec4<f32>,                    // start, end, opacity, enabled
     fog_color: vec4<f32>,              // rgb and orthographic flag
@@ -397,6 +409,7 @@ struct Uniforms {
 // Acepta R32Float (mapa CPU) y Depth32Float (mapa GPU): ambas se ligan
 // como Float no filtrable y textureLoad devuelve el valor en .r.
 @group(1) @binding(0) var t_shadow: texture_2d<f32>;
+@group(2) @binding(0) var t_shadow2: texture_2d<f32>;
 
 @vertex
 fn vs_main(in: VertexInput) -> VertexOutput {
@@ -470,6 +483,51 @@ fn shadow_factor(world_pos: vec3<f32>) -> f32 {
     return 1.0 - factor * u.shadow_params.y;
 }
 
+fn shadow_factor2(world_pos: vec3<f32>) -> f32 {
+    let clip = u.shadow2_light_vp * vec4<f32>(world_pos, 1.0);
+    if (clip.w <= 0.0) {
+        return 1.0; // detrás de la luz — sin sombra
+    }
+    let iw = 1.0 / clip.w;
+    let ndc_x = clip.x * iw;
+    let ndc_y = clip.y * iw;
+    let ndc_z = clip.z * iw;
+    let frag_depth = ndc_z * 0.5 + 0.5;
+
+    // Fuera del frustum de la luz — totalmente iluminado.
+    if (ndc_x < -1.0 || ndc_x > 1.0 || ndc_y < -1.0 || ndc_y > 1.0 ||
+        ndc_z < -1.0 || ndc_z > 1.0) {
+        return 1.0;
+    }
+
+    let map_w = i32(u.shadow2_params.w);
+    let map_h = i32(u.shadow2_params2.x);
+    let su = i32((ndc_x * 0.5 + 0.5) * u.shadow2_params.w);
+    let sv = i32((1.0 - (ndc_y * 0.5 + 0.5)) * u.shadow2_params2.x);
+
+    // Doble chequeo de límites (paranoia, como el CPU).
+    if (su < 0 || sv < 0 || su >= map_w || sv >= map_h) {
+        return 1.0;
+    }
+
+    let half = i32(u.shadow2_params.z) / 2;
+    var shadowed: i32 = 0;
+    var count: i32 = 0;
+    for (var dy: i32 = -half; dy <= half; dy = dy + 1) {
+        for (var dx: i32 = -half; dx <= half; dx = dx + 1) {
+            let tx = clamp(su + dx, 0, map_w - 1);
+            let ty = clamp(sv + dy, 0, map_h - 1);
+            let sd = textureLoad(t_shadow2, vec2<i32>(tx, ty), 0).r;
+            if (frag_depth > sd + u.shadow2_params.x) {
+                shadowed = shadowed + 1;
+            }
+            count = count + 1;
+        }
+    }
+    let factor = f32(shadowed) / f32(max(count, 1));
+    return 1.0 - factor * u.shadow2_params.y;
+}
+
 // Blinn-Phong — réplica exacta de `shade_lighting()` en src/shader.rs:
 //  - base          = textura(uv) * albedo   (== `Material::base_color`)
 //  - V invertida   = convención GL del motor (v=0 es la fila de abajo);
@@ -496,7 +554,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let axis = select(uv_dy, uv_dx, rx >= ry);
     let lod = log2(max(max(minor_len, major_len * 0.25), 1.0));
     var tex = textureSample(t_diffuse, s_diffuse, uv_flipped);
-    if (u.retro.w > 0.5 && major_len > 1.0) {
+    if (u.retro.w > 0.5 && major_len > 1.0 && major_len > minor_len * 1.25) {
         tex = (textureSampleLevel(t_diffuse, s_diffuse, uv_flipped + axis * -0.375, lod)
              + textureSampleLevel(t_diffuse, s_diffuse, uv_flipped + axis * -0.125, lod)
              + textureSampleLevel(t_diffuse, s_diffuse, uv_flipped + axis * 0.125, lod)
@@ -510,7 +568,10 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let shininess = in.specular_shininess.a;
 
     for (var i: u32 = 0u; i < count; i = i + 1u) {
-        let intensity = u.light_dirs[i].w;
+        var visibility = 1.0;
+        if (u.per_light.x != 0u && i == u.per_light.y) { visibility = shadow_factor(in.world_pos); }
+        if (u.per_light.x != 0u && u.per_light.w > 1u && i == u.per_light.z) { visibility = shadow_factor2(in.world_pos); }
+        let intensity = u.light_dirs[i].w * visibility;
         let light_color = u.light_colors[i].rgb;
         let light_type = u.light_colors[i].w;
 
@@ -591,12 +652,13 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
     // Sombra inline (M7-95): igual que el rasterizador CPU —
     // `lit * sh + lit * (1 - sh) * 0.3`: dims combined lighting, not per-light shadows.
-    let sh = shadow_factor(in.world_pos);
-    if (sh < 1.0) {
-        // CPU shade_lighting clamps before the shadow multiplier. Match it
-        // even when bright lights would otherwise saturate after shadows.
-        result = clamp(result, vec3<f32>(0.0), vec3<f32>(1.0));
-        result = result * sh + result * (1.0 - sh) * 0.3;
+    if (u.per_light.x == 0u) {
+        let sh = shadow_factor(in.world_pos);
+        if (sh < 1.0) {
+            // Legacy combined-light shadow keeps its existing 30% floor.
+            result = clamp(result, vec3<f32>(0.0), vec3<f32>(1.0));
+            result = result * sh + result * (1.0 - sh) * 0.3;
+        }
     }
 
     var rgb = clamp(result, vec3<f32>(0.0), vec3<f32>(1.0));
@@ -904,7 +966,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
         });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("Pipeline Layout"),
-            bind_group_layouts: &[bind_group_layout, shadow_layout],
+            bind_group_layouts: &[bind_group_layout, shadow_layout, shadow_layout],
             push_constant_ranges: &[],
         });
         let make = |label: &str, front: wgpu::FrontFace, cull: Option<wgpu::Face>| -> wgpu::RenderPipeline {
@@ -1421,6 +1483,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                 texture_uploads: AtomicU64::new(0),
                 shadow_layout,
                 shadow: RwLock::new(ShadowState::disabled(Arc::clone(&shadow_dummy_bg))),
+                light_shadows: RwLock::new(Vec::new()),
                 shadow_pipeline,
                 fx_texture,
                 fx_view,
@@ -1531,6 +1594,68 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                 texture: Some(Arc::new(texture)),
                 gpu_owned: false,
             };
+        }
+
+        /// Upload up to two maps and associate each with a non-ambient light.
+        /// Restores the legacy map after upload. Call again after lights or
+        /// geometry move; serialize with rendering on this backend.
+        pub fn set_per_light_shadows(
+            &self,
+            scene: &Scene,
+            maps: &[crate::light_shadows::LightShadow],
+        ) -> Result<(), &'static str> {
+            crate::light_shadows::validate(scene, maps)?;
+            let max = self.device.limits().max_texture_dimension_2d;
+            if maps.iter().any(|m| m.width > max || m.height > max) {
+                return Err("shadow map exceeds GPU texture limits");
+            }
+            let legacy = self.shadow.read().unwrap().clone();
+            let mut result = Vec::with_capacity(maps.len());
+            for m in maps {
+                self.set_shadow_map(
+                    &m.depth, m.width, m.height, m.light_vp, m.bias, m.pcf, m.darkness,
+                );
+                result.push((m.light_index, self.shadow.read().unwrap().clone()));
+            }
+            *self.shadow.write().unwrap() = legacy;
+            *self.light_shadows.write().unwrap() = result;
+            Ok(())
+        }
+
+        /// Build independent GPU depth maps from projection descriptors;
+        /// no CPU map generation or depth upload is required.
+        /// Reallocates maps on each call; no implicit update or 360-degree maps.
+        /// Serialize this operation with all rendering on the backend.
+        pub fn render_per_light_shadow_maps_on_gpu(
+            &self,
+            scene: &Scene,
+            maps: &[crate::light_shadows::LightShadowSpec],
+        ) -> Result<(), &'static str> {
+            crate::light_shadows::validate_specs(scene, maps)?;
+            let max = self.device.limits().max_texture_dimension_2d;
+            if maps.iter().any(|m| m.width > max || m.height > max) {
+                return Err("shadow map exceeds GPU texture limits");
+            }
+            let legacy = self.shadow.read().unwrap().clone();
+            let mut result = Vec::with_capacity(maps.len());
+            for m in maps {
+                // Disable reuse to prevent the next pass overwriting the
+                // texture retained by the previous light (or legacy map).
+                *self.shadow.write().unwrap() =
+                    ShadowState::disabled(Arc::clone(&self.shadow_dummy_bg));
+                self.render_shadow_map_on_gpu(
+                    scene, m.light_vp, m.width, m.height, m.bias, m.pcf, m.darkness,
+                );
+                result.push((m.light_index, self.shadow.read().unwrap().clone()));
+            }
+            *self.shadow.write().unwrap() = legacy;
+            *self.light_shadows.write().unwrap() = result;
+            Ok(())
+        }
+
+        /// Disable per-light maps; the earlier legacy map, if any, is restored.
+        pub fn clear_per_light_shadows(&self) {
+            self.light_shadows.write().unwrap().clear();
         }
 
         /// Fase M7-96: genera el shadow map ENTERAMENTE en la GPU con un
@@ -1763,13 +1888,14 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 
         /// Desactiva las sombras (vuelve al mapa dummy "todo iluminado").
         pub fn clear_shadows(&self) {
+            self.clear_per_light_shadows();
             let dummy_bg = Arc::clone(&self.shadow_dummy_bg);
             *self.shadow.write().unwrap() = ShadowState::disabled(dummy_bg);
         }
 
         /// ¿Están las sombras activas? (observabilidad para los demos).
         pub fn shadows_enabled(&self) -> bool {
-            self.shadow.read().unwrap().width > 1
+            !self.light_shadows.read().unwrap().is_empty() || self.shadow.read().unwrap().width > 1
         }
 
         /// M1 — Lote estático: sube a la GPU UNA vez la geometría de los
@@ -2359,22 +2485,42 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             // El motor guarda Mat4 row-major; WGSL espera column-major →
             // transponemos al subir (columna j = [m[j], m[4+j], m[8+j], m[12+j]]).
             // Estado de sombras (se lee una vez por frame).
-            let (sh_bg, sh_lvp, sh_bias, sh_dark, sh_pcf, sh_w, sh_h) = {
-                let s = self.shadow.read().unwrap();
-                (
-                    Arc::clone(&s.bind_group),
-                    s.light_vp,
-                    s.bias,
-                    s.darkness,
-                    s.pcf,
-                    s.width,
-                    s.height,
-                )
+            let per_light = {
+                let maps = self.light_shadows.read().unwrap();
+                if scene.lights.len() <= MAX_LIGHTS
+                    && maps.iter().all(|(i, _)| {
+                        *i < scene.lights.len()
+                            && !matches!(scene.lights[*i], crate::light::Light::Ambient { .. })
+                    })
+                {
+                    maps.clone()
+                } else {
+                    Vec::new()
+                }
             };
+            let first = per_light
+                .first()
+                .map(|x| x.1.clone())
+                .unwrap_or_else(|| self.shadow.read().unwrap().clone());
+            let second = per_light
+                .get(1)
+                .map(|x| x.1.clone())
+                .unwrap_or_else(|| ShadowState::disabled(Arc::clone(&self.shadow_dummy_bg)));
+            let (sh_bg, sh_lvp, sh_bias, sh_dark, sh_pcf, sh_w, sh_h) = (
+                Arc::clone(&first.bind_group),
+                first.light_vp,
+                first.bias,
+                first.darkness,
+                first.pcf,
+                first.width,
+                first.height,
+            );
+            let sh_bg2 = Arc::clone(&second.bind_group);
 
             // La VP de la luz NO lleva el puente de profundidad: el shader
             // replica shadow_factor (ndc z ∈ [-1,1] → *0.5+0.5 como el CPU).
             let lm = sh_lvp.m;
+            let lm2 = second.light_vp.m;
             let fog = fog.validated(camera);
             let mut uniforms = GpuUniforms {
                 view_proj: [
@@ -2388,7 +2534,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                 light_colors: [[0.0; 4]; MAX_LIGHTS],
                 light_params: [[0.0; 4]; MAX_LIGHTS],
                 light_params2: [[0.0; 4]; MAX_LIGHTS],
-                light_count: [scene.lights.len() as u32, 0, 0, 0],
+                light_count: [scene.lights.len().min(MAX_LIGHTS) as u32, 0, 0, 0],
                 shadow_light_vp: [
                     [lm[0], lm[4], lm[8], lm[12]],
                     [lm[1], lm[5], lm[9], lm[13]],
@@ -2397,6 +2543,13 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                 ],
                 shadow_params: [sh_bias, sh_dark, sh_pcf as f32, sh_w as f32],
                 shadow_params2: [sh_h as f32, 0.0, 0.0, 0.0],
+                shadow2_light_vp: [
+                    [lm2[0], lm2[4], lm2[8], lm2[12]], [lm2[1], lm2[5], lm2[9], lm2[13]],
+                    [lm2[2], lm2[6], lm2[10], lm2[14]], [lm2[3], lm2[7], lm2[11], lm2[15]],
+                ],
+                shadow2_params: [second.bias, second.darkness, second.pcf as f32, second.width as f32],
+                shadow2_params2: [second.height as f32, 0.0, 0.0, 0.0],
+                per_light: [(!per_light.is_empty()) as u32, per_light.first().map_or(0, |x|x.0 as u32), per_light.get(1).map_or(0, |x|x.0 as u32), per_light.len() as u32],
                 retro: [retro.normalized().vertex_snap, target_width as f32, target_height as f32, {
                     let cache = self.texture_cache.read().unwrap();
                     if cache.mipmaps_enabled && cache.anisotropic_4x { 1.0 } else { 0.0 }
@@ -2508,6 +2661,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                 rpass.set_pipeline(pipeline);
                 // Grupo 1: shadow map (dummy 1x1 si las sombras están apagadas).
                 rpass.set_bind_group(1, &sh_bg, &[]);
+                rpass.set_bind_group(2, &sh_bg2, &[]);
                 self.draw_calls.store(0, Ordering::Relaxed);
                 // wgpu 22: `slice` requiere un rango explícito. Orden de lotes:
                 // estático (si existe) → dinámico; cada lote fija sus buffers.

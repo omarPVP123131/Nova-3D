@@ -9,7 +9,7 @@ use crate::framebuffer::Pixel;
 use crate::light::Light;
 use crate::material::{Material, ShadeMode};
 use crate::math::{Mat4, Vec2, Vec3, Vec4};
-use crate::shader::shade_lighting;
+use crate::shader::{shade_lighting, shade_lighting_with_visibility};
 
 /// Shadow context passed into the rasterizer for inline shadow computation.
 pub struct ShadowCtx<'a> {
@@ -141,6 +141,7 @@ pub fn rasterize_band(
         shadow,
         &[],
         false,
+        &[],
     )
 }
 
@@ -159,6 +160,7 @@ pub(crate) fn rasterize_band_with_mips(
     shadow: Option<&ShadowCtx>,
     mip_chains: &[Option<&[crate::texture::Texture]>],
     anisotropic: bool,
+    per_light: &[(usize, ShadowCtx<'_>)],
 ) {
     let width_f = width as f32;
     let band_rows = band.len() / width as usize;
@@ -271,7 +273,7 @@ pub(crate) fn rasterize_band_with_mips(
                                         } else {
                                             0.0
                                         };
-                                        if anisotropic && rho.is_finite() && rho > 1.0 {
+                                        if anisotropic && rho.is_finite() && rho > 1.0 && rho > rho_x.min(rho_y) * 1.25 {
                                             let (major_uv, minor) = if rho_x >= rho_y { (dx, rho_y) } else { (dy, rho_x) };
                                             let filtered_lod = minor.max(rho * 0.25).max(1.0).log2();
                                             let mut total = Color::new(0.0, 0.0, 0.0, 0.0);
@@ -288,7 +290,7 @@ pub(crate) fn rasterize_band_with_mips(
                                 };
                                 // Gouraud without shadows only needs UV and vertex color.
                                 // Avoid position interpolation and normalization per pixel.
-                                let needs_position = shadow.is_some() || tri.shade_mode != ShadeMode::Gouraud;
+                                let needs_position = shadow.is_some() || !per_light.is_empty() || tri.shade_mode != ShadeMode::Gouraud;
                                 let world_pos = if needs_position {
                                     (v0.world_pos * (b0 * v0.inv_w)
                                         + v1.world_pos * (b1 * v1.inv_w)
@@ -296,7 +298,7 @@ pub(crate) fn rasterize_band_with_mips(
                                 } else {
                                     Vec3::ZERO
                                 };
-                                let view_dir = if tri.shade_mode != ShadeMode::Gouraud {
+                                let view_dir = if !per_light.is_empty() || tri.shade_mode != ShadeMode::Gouraud {
                                     (cam_pos - world_pos).normalize()
                                 } else {
                                     Vec3::ZERO
@@ -308,29 +310,51 @@ pub(crate) fn rasterize_band_with_mips(
                                     None => 1.0,
                                 };
 
-                                let lit = match tri.shade_mode {
-                                    ShadeMode::Phong => {
-                                        let n = (v0.normal * (b0 * v0.inv_w)
-                                            + v1.normal * (b1 * v1.inv_w)
-                                            + v2.normal * (b2 * v2.inv_w))
-                                            * inv;
+                                let shade_mode = if !per_light.is_empty()
+                                    && tri.shade_mode == ShadeMode::Gouraud
+                                {
+                                    ShadeMode::Phong
+                                } else {
+                                    tri.shade_mode
+                                };
+                                let shade = |normal| {
+                                    if per_light.is_empty() {
                                         shade_lighting(
-                                            n.normalize(),
+                                            normal,
                                             world_pos,
                                             view_dir,
                                             material,
                                             material.albedo * texel,
                                             lights,
                                         )
+                                    } else {
+                                        shade_lighting_with_visibility(
+                                            normal,
+                                            world_pos,
+                                            view_dir,
+                                            material,
+                                            material.albedo * texel,
+                                            lights,
+                                            |i| {
+                                                per_light
+                                                    .iter()
+                                                    .find(|(index, _)| *index == i)
+                                                    .map_or(1.0, |(_, ctx)| {
+                                                        shadow_factor(ctx, world_pos)
+                                                    })
+                                            },
+                                        )
                                     }
-                                    ShadeMode::Flat => shade_lighting(
-                                        flat,
-                                        world_pos,
-                                        view_dir,
-                                        material,
-                                        material.albedo * texel,
-                                        lights,
-                                    ),
+                                };
+                                let lit = match shade_mode {
+                                    ShadeMode::Phong => {
+                                        let n = (v0.normal * (b0 * v0.inv_w)
+                                            + v1.normal * (b1 * v1.inv_w)
+                                            + v2.normal * (b2 * v2.inv_w))
+                                            * inv;
+                                        shade(n.normalize())
+                                    }
+                                    ShadeMode::Flat => shade(flat),
                                     ShadeMode::Gouraud => {
                                         let vc = (v0.color * (b0 * v0.inv_w)
                                             + v1.color * (b1 * v1.inv_w)

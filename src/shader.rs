@@ -20,14 +20,29 @@ pub fn shade_lighting(
     base: Color,
     lights: &[Light],
 ) -> Color {
+    shade_lighting_with_visibility(normal, world_pos, view_dir, material, base, lights, |_| 1.0)
+}
+
+/// Light-specific attenuation before summing and clamping. Ambient should
+/// always receive visibility 1; validated callers only target direct lights.
+pub(crate) fn shade_lighting_with_visibility(
+    normal: Vec3,
+    world_pos: Vec3,
+    view_dir: Vec3,
+    material: &Material,
+    base: Color,
+    lights: &[Light],
+    visibility: impl Fn(usize) -> f32,
+) -> Color {
     let n = normal.normalize();
     let v = view_dir.normalize();
     let mut out = Color::BLACK;
 
-    for light in lights {
+    for (i, light) in lights.iter().enumerate() {
+        let weight = visibility(i);
         match light {
             Light::Ambient { color, intensity } => {
-                out += *color * (*intensity) * base;
+                out += *color * (*intensity * weight) * base;
             }
             Light::Directional {
                 direction,
@@ -40,8 +55,17 @@ pub fn shade_lighting(
                 if ndotl <= 0.0 {
                     continue;
                 }
-                out += base * (*color) * (*intensity) * ndotl;
-                add_specular(&mut out, n, l, v, material, *color, *intensity, 1.0);
+                out += base * (*color) * (*intensity * weight) * ndotl;
+                add_specular(
+                    &mut out,
+                    n,
+                    l,
+                    v,
+                    material,
+                    *color,
+                    *intensity * weight,
+                    1.0,
+                );
             }
             Light::Point {
                 position,
@@ -61,8 +85,17 @@ pub fn shade_lighting(
                 }
                 // Smooth quadratic-ish attenuation.
                 let atten = 1.0 / (1.0 + (dist / *range).powi(2));
-                out += base * (*color) * (*intensity) * ndotl * atten;
-                add_specular(&mut out, n, l, v, material, *color, *intensity, atten);
+                out += base * (*color) * (*intensity * weight) * ndotl * atten;
+                add_specular(
+                    &mut out,
+                    n,
+                    l,
+                    v,
+                    material,
+                    *color,
+                    *intensity * weight,
+                    atten,
+                );
             }
             Light::Spot {
                 position,
@@ -98,8 +131,17 @@ pub fn shade_lighting(
                     (cos_a - cos_outer) / (cos_inner - cos_outer)
                 };
                 let atten = (1.0 / (1.0 + (dist / *range).powi(2))) * cone;
-                out += base * (*color) * (*intensity) * ndotl * atten;
-                add_specular(&mut out, n, l, v, material, *color, *intensity, atten);
+                out += base * (*color) * (*intensity * weight) * ndotl * atten;
+                add_specular(
+                    &mut out,
+                    n,
+                    l,
+                    v,
+                    material,
+                    *color,
+                    *intensity * weight,
+                    atten,
+                );
             }
         }
     }

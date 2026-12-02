@@ -82,6 +82,7 @@ pub mod ik;
 pub mod instancing;
 pub mod joints;
 pub mod light;
+pub mod light_shadows;
 pub mod lod;
 pub mod logging;
 pub mod macros;
