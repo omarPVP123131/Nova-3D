@@ -37,6 +37,8 @@ proptest = "1"
 minifb = "0.27"
 # Misma versión que usa wgpu 22 — permite validar el shader WGSL en CI sin GPU.
 naga = { version = "22", features = ["wgsl-in"] }
+# Solo la demo de diagnóstico usa ZIP para entregar informe y capturas juntos.
+zip = { version = "2.4", default-features = false }
 
 # Los perfiles de compilación viven en el Cargo.toml de la RAÍZ del workspace
 # (ultrarendimiento compartido: fat LTO + codegen-units 1 + abort).
