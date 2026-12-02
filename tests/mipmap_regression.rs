@@ -87,3 +87,22 @@ fn even_box_filter_rounds_and_averages_all_channels() {
     let levels = t.generate_mipmaps();
     assert_eq!(levels[0].pixels(), &[[2, 4, 3, 128]]);
 }
+
+#[test]
+fn cached_levels_are_shared_and_mutation_invalidates_only_edited_clone() {
+    let original = Texture::solid(Color::RED, 8, 8);
+    let mut edited = original.clone();
+    let first = original.cached_mipmaps().as_ptr();
+    assert_eq!(first, edited.cached_mipmaps().as_ptr());
+    edited.pixels_mut().fill([0, 0, 255, 255]);
+    assert_eq!(original.cached_mipmaps().as_ptr(), first);
+    assert_eq!(
+        original.cached_mipmaps().last().unwrap().pixels()[0],
+        [255, 0, 0, 255]
+    );
+    assert_eq!(
+        edited.cached_mipmaps().last().unwrap().pixels()[0],
+        [0, 0, 255, 255]
+    );
+    assert_ne!(first, edited.cached_mipmaps().as_ptr());
+}

@@ -128,6 +128,36 @@ pub fn rasterize_band(
     mode: RenderMode,
     shadow: Option<&ShadowCtx>,
 ) {
+    rasterize_band_with_mips(
+        band,
+        y0,
+        width,
+        tris,
+        materials,
+        lights,
+        cam_pos,
+        cull_backfaces,
+        mode,
+        shadow,
+        &[],
+    )
+}
+
+/// Internal path: per-material cached chains; empty slice is the old path.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn rasterize_band_with_mips(
+    band: &mut [Pixel],
+    y0: u32,
+    width: u32,
+    tris: &[SetupTri],
+    materials: &[&Material],
+    lights: &[Light],
+    cam_pos: Vec3,
+    cull_backfaces: bool,
+    mode: RenderMode,
+    shadow: Option<&ShadowCtx>,
+    mip_chains: &[Option<&[crate::texture::Texture]>],
+) {
     let width_f = width as f32;
     let band_rows = band.len() / width as usize;
     let y_lo = y0 as f32;
@@ -163,7 +193,11 @@ pub fn rasterize_band(
         let step_x0 = v1.sy - v2.sy;
         let step_x1 = v2.sy - v0.sy;
         let step_x2 = v0.sy - v1.sy;
+        let step_y0 = v2.sx - v1.sx;
+        let step_y1 = v0.sx - v2.sx;
+        let step_y2 = v1.sx - v0.sx;
         let material = materials[tri.material];
+        let mip_chain = mip_chains.get(tri.material).and_then(|m| *m);
         let flat = tri.flat_normal;
 
         for y in ymin..=ymax {
@@ -201,6 +235,44 @@ pub fn rasterize_band(
                                     + v1.uv * (b1 * v1.inv_w)
                                     + v2.uv * (b2 * v2.inv_w))
                                     * inv;
+                                let texel = match (material.diffuse_texture.as_ref(), mip_chain) {
+                                    (Some(texture), Some(levels)) if !levels.is_empty() => {
+                                        // GPU implicit derivatives use 2x2 pixel quads. Extrapolate
+                                        // perspective-correct UV to the neighbouring helper lane;
+                                        // this also works along clipped triangle boundaries.
+                                        let eval = |delta: f32, e0: f32, e1: f32, e2: f32| {
+                                            let a = b0 + delta * e0 * inv_area;
+                                            let b = b1 + delta * e1 * inv_area;
+                                            let c = b2 + delta * e2 * inv_area;
+                                            let denom = a * v0.inv_w + b * v1.inv_w + c * v2.inv_w;
+                                            if denom.abs() < 1e-12 {
+                                                return uv;
+                                            }
+                                            (v0.uv * (a * v0.inv_w)
+                                                + v1.uv * (b * v1.inv_w)
+                                                + v2.uv * (c * v2.inv_w))
+                                                * (1.0 / denom)
+                                        };
+                                        let sx = if x & 1 == 0 { 1.0 } else { -1.0 };
+                                        let sy = if y & 1 == 0 { 1.0 } else { -1.0 };
+                                        let dx = (eval(sx, step_x0, step_x1, step_x2) - uv) * sx;
+                                        let dy = (eval(sy, step_y0, step_y1, step_y2) - uv) * sy;
+                                        let tw = texture.width() as f32;
+                                        let th = texture.height() as f32;
+                                        let rho_x =
+                                            ((dx.x * tw).powi(2) + (dx.y * th).powi(2)).sqrt();
+                                        let rho_y =
+                                            ((dy.x * tw).powi(2) + (dy.y * th).powi(2)).sqrt();
+                                        let rho = rho_x.max(rho_y);
+                                        let lod = if rho.is_finite() && rho > 0.0 {
+                                            rho.log2()
+                                        } else {
+                                            0.0
+                                        };
+                                        texture.sample_mip(levels, uv.x, uv.y, material.filter, lod)
+                                    }
+                                    _ => material.texture_sample(uv),
+                                };
                                 // Gouraud without shadows only needs UV and vertex color.
                                 // Avoid position interpolation and normalization per pixel.
                                 let needs_position = shadow.is_some() || tri.shade_mode != ShadeMode::Gouraud;
@@ -234,7 +306,7 @@ pub fn rasterize_band(
                                             world_pos,
                                             view_dir,
                                             material,
-                                            material.base_color(uv),
+                                            material.albedo * texel,
                                             lights,
                                         )
                                     }
@@ -243,7 +315,7 @@ pub fn rasterize_band(
                                         world_pos,
                                         view_dir,
                                         material,
-                                        material.base_color(uv),
+                                        material.albedo * texel,
                                         lights,
                                     ),
                                     ShadeMode::Gouraud => {
@@ -251,7 +323,7 @@ pub fn rasterize_band(
                                             + v1.color * (b1 * v1.inv_w)
                                             + v2.color * (b2 * v2.inv_w))
                                             * inv;
-                                        vc * material.texture_sample(uv)
+                                        vc * texel
                                     }
                                 };
 
