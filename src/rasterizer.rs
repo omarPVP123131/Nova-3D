@@ -140,6 +140,7 @@ pub fn rasterize_band(
         mode,
         shadow,
         &[],
+        false,
     )
 }
 
@@ -157,6 +158,7 @@ pub(crate) fn rasterize_band_with_mips(
     mode: RenderMode,
     shadow: Option<&ShadowCtx>,
     mip_chains: &[Option<&[crate::texture::Texture]>],
+    anisotropic: bool,
 ) {
     let width_f = width as f32;
     let band_rows = band.len() / width as usize;
@@ -269,7 +271,18 @@ pub(crate) fn rasterize_band_with_mips(
                                         } else {
                                             0.0
                                         };
-                                        texture.sample_mip(levels, uv.x, uv.y, material.filter, lod)
+                                        if anisotropic && rho.is_finite() && rho > 1.0 {
+                                            let (major_uv, minor) = if rho_x >= rho_y { (dx, rho_y) } else { (dy, rho_x) };
+                                            let filtered_lod = minor.max(rho * 0.25).max(1.0).log2();
+                                            let mut total = Color::new(0.0, 0.0, 0.0, 0.0);
+                                            for offset in [-0.375, -0.125, 0.125, 0.375] {
+                                                let at = uv + major_uv * offset;
+                                                total += texture.sample_mip(levels, at.x, at.y, material.filter, filtered_lod) * 0.25;
+                                            }
+                                            total
+                                        } else {
+                                            texture.sample_mip(levels, uv.x, uv.y, material.filter, lod)
+                                        }
                                     }
                                     _ => material.texture_sample(uv),
                                 };

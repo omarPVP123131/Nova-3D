@@ -250,3 +250,10 @@ Usa memoria adicional (aproximadamente un tercio del nivel base en una textura
 cuadrada grande; más con dimensiones especiales) y las medias son de bytes RGBA
 sin conversión sRGB ni alpha premultiplicado. Texturas transparentes pueden
 mostrar bordes no deseados. Véase `INFORME-MIPMAPS-CPU-GPU.md` para pruebas y límites.
+
+El filtro de cuatro muestras para superficies oblicuas es opcional y más caro:
+`TextureQuality { mipmaps: true, anisotropic_4x: true }`, aplicado con
+`SoftwareBackend::render_scene_with_texture_quality` y
+`GpuBackend::set_texture_quality`. Sin mipmaps no se activa; la configuración
+original permanece intacta. Es una aproximación limitada, no anisotropía de
+hardware. Detalles, pruebas y costes: `INFORME-SUELO-PULIDO.md`.

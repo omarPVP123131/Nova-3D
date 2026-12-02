@@ -22,6 +22,15 @@ pub struct TextureSettings {
     pub mipmaps: bool,
 }
 
+/// Optional quality mode for oblique surfaces. Four taps along the dominant
+/// screen-space UV derivative; requires mipmaps. This is a bounded approximation,
+/// not a promise of hardware anisotropic filtering.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TextureQuality {
+    pub mipmaps: bool,
+    pub anisotropic_4x: bool,
+}
+
 // Globally unique content-version tokens. Never wrap or reuse a token.
 static NEXT_TEXTURE_REVISION: AtomicU64 = AtomicU64::new(1);
 fn next_texture_revision() -> u64 {
