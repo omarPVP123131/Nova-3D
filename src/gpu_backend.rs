@@ -175,6 +175,9 @@ mod inner {
         shadow: RwLock<ShadowState>,
         /// Optional maps indexed to lights, independent of the legacy map.
         light_shadows: RwLock<Vec<(usize, ShadowState)>>,
+        /// Separate opt-in cache; normal forced-render API remains unchanged.
+        per_light_cache: RwLock<Option<GpuLightShadowCache>>,
+        static_batch_epoch: AtomicU64,
         /// Pipeline depth-only del shadow pass GPU (M7-96).
         shadow_pipeline: wgpu::RenderPipeline,
         /// Textura de salida del pass de efectos (M7-98, camino offscreen).
@@ -248,6 +251,12 @@ mod inner {
         /// ¿La textura la generó `render_shadow_map_on_gpu`? (se puede
         /// reutilizar entre frames si las dimensiones no cambian).
         gpu_owned: bool,
+    }
+
+    struct GpuLightShadowCache {
+        geometry: crate::light_shadows::GeometrySnapshot,
+        static_epoch: u64,
+        entries: Vec<(usize, ShadowState)>,
     }
 
     impl ShadowState {
@@ -1484,6 +1493,8 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                 shadow_layout,
                 shadow: RwLock::new(ShadowState::disabled(Arc::clone(&shadow_dummy_bg))),
                 light_shadows: RwLock::new(Vec::new()),
+                per_light_cache: RwLock::new(None),
+                static_batch_epoch: AtomicU64::new(0),
                 shadow_pipeline,
                 fx_texture,
                 fx_view,
@@ -1653,9 +1664,107 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             Ok(())
         }
 
+        /// Optional exact-invalidation GPU cache for up to two maps. Changed
+        /// geometry refreshes both; changing one VP or map size refreshes only
+        /// that map. Existing GPU-owned textures are reused on refresh when
+        /// dimensions match. Call on every frame with the CURRENT projections;
+        /// a camera must still follow its light. Geometry is compared exactly,
+        /// at O(vertices + indices) time and snapshot memory per update.
+        /// Serialize with all backend operations, including static batch edits.
+        pub fn update_per_light_shadow_maps_cached(
+            &self,
+            scene: &Scene,
+            specs: &[crate::light_shadows::LightShadowSpec],
+        ) -> Result<crate::light_shadows::ShadowUpdateStats, &'static str> {
+            use crate::light_shadows::{same_projection, GeometrySnapshot, ShadowUpdateStats};
+            crate::light_shadows::validate_specs(scene, specs)?;
+            let max = self.device.limits().max_texture_dimension_2d;
+            if specs.iter().any(|m| m.width > max || m.height > max) {
+                return Err("shadow map exceeds GPU texture limits");
+            }
+            if specs.is_empty() {
+                self.clear_per_light_shadows();
+                return Ok(ShadowUpdateStats::default());
+            }
+            let epoch = self.static_batch_epoch.load(Ordering::Relaxed);
+            let mut guard = self.per_light_cache.write().unwrap();
+            let previous = guard.take();
+            let geometry_same = previous.as_ref().is_some_and(|c| c.geometry.matches(scene));
+            let unchanged =
+                geometry_same && previous.as_ref().is_some_and(|c| c.static_epoch == epoch);
+            let (geometry, mut old) = match previous {
+                Some(c) => (
+                    if geometry_same {
+                        c.geometry
+                    } else {
+                        GeometrySnapshot::capture(scene)
+                    },
+                    c.entries,
+                ),
+                None => (GeometrySnapshot::capture(scene), Vec::new()),
+            };
+            let legacy = self.shadow.read().unwrap().clone();
+            let mut entries = Vec::with_capacity(specs.len());
+            let mut stats = ShadowUpdateStats::default();
+            for spec in specs {
+                let previous = old
+                    .iter()
+                    .position(|(i, _)| *i == spec.light_index)
+                    .map(|i| old.swap_remove(i).1);
+                let can_skip = unchanged
+                    && previous.as_ref().is_some_and(|s| {
+                        s.width == spec.width
+                            && s.height == spec.height
+                            && same_projection(s.light_vp, spec.light_vp)
+                    });
+                let mut current = if can_skip {
+                    stats.reused += 1;
+                    previous.unwrap()
+                } else {
+                    stats.rendered += 1;
+                    let can_reuse_texture = previous.as_ref().is_some_and(|s| {
+                        s.gpu_owned
+                            && s.width == spec.width
+                            && s.height == spec.height
+                            && s.texture.is_some()
+                    });
+                    if !can_reuse_texture {
+                        stats.allocated += 1;
+                    }
+                    let seed = previous.unwrap_or_else(|| {
+                        ShadowState::disabled(Arc::clone(&self.shadow_dummy_bg))
+                    });
+                    *self.shadow.write().unwrap() = seed;
+                    self.render_shadow_map_on_gpu(
+                        scene,
+                        spec.light_vp,
+                        spec.width,
+                        spec.height,
+                        spec.bias,
+                        spec.pcf,
+                        spec.darkness,
+                    );
+                    self.shadow.read().unwrap().clone()
+                };
+                current.bias = spec.bias;
+                current.pcf = spec.pcf;
+                current.darkness = spec.darkness;
+                entries.push((spec.light_index, current));
+            }
+            *self.shadow.write().unwrap() = legacy;
+            *self.light_shadows.write().unwrap() = entries.clone();
+            *guard = Some(GpuLightShadowCache {
+                geometry,
+                static_epoch: epoch,
+                entries,
+            });
+            Ok(stats)
+        }
+
         /// Disable per-light maps; the earlier legacy map, if any, is restored.
         pub fn clear_per_light_shadows(&self) {
             self.light_shadows.write().unwrap().clear();
+            *self.per_light_cache.write().unwrap() = None;
         }
 
         /// Fase M7-96: genera el shadow map ENTERAMENTE en la GPU con un
@@ -1912,11 +2021,31 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                 mesh,
                 static_n: static_count,
             }));
+            self.bump_static_batch_epoch();
         }
 
         /// Desactiva el lote estático (todo vuelve a re-subirse por frame).
         pub fn clear_static_batch(&self) {
             *self.static_batch.write().unwrap() = None;
+            self.bump_static_batch_epoch();
+        }
+
+        fn bump_static_batch_epoch(&self) {
+            let mut value = self.static_batch_epoch.load(Ordering::Relaxed);
+            loop {
+                let next = value
+                    .checked_add(1)
+                    .expect("static batch version exhausted");
+                match self.static_batch_epoch.compare_exchange_weak(
+                    value,
+                    next,
+                    Ordering::Relaxed,
+                    Ordering::Relaxed,
+                ) {
+                    Ok(_) => break,
+                    Err(actual) => value = actual,
+                }
+            }
         }
 
         /// Draw calls del último frame renderizado (observabilidad).
