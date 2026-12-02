@@ -75,6 +75,20 @@ impl Material {
         }
     }
 
+    /// Pixel-art diffuse material: nearest filtering and no specular highlight.
+    /// UVs remain perspective-correct; this is not PS1 hardware emulation.
+    /// Existing materials and renderer-wide settings are unaffected.
+    pub fn pixel_art(texture: Texture) -> Self {
+        Self {
+            albedo: Color::WHITE,
+            diffuse_texture: Some(texture),
+            specular: Color::BLACK,
+            shininess: 0.0,
+            shade_mode: ShadeMode::Phong,
+            filter: FilterMode::Nearest,
+        }
+    }
+
     /// Matte material driven by a diffuse texture.
     pub fn textured(texture: Texture) -> Self {
         Self {
