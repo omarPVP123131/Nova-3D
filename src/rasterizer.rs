@@ -256,7 +256,7 @@ pub fn rasterize_band(
                                 };
 
                                 if sh < 1.0 {
-                                    // Keep ambient, dim direct light.
+                                    // Legacy approximation: dim the combined lighting, retaining a 30% floor.
                                     Color::new(
                                         lit.r * sh + lit.r * (1.0 - sh) * 0.3,
                                         lit.g * sh + lit.g * (1.0 - sh) * 0.3,

@@ -534,35 +534,35 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
                         }
                     }
                 }
-            } else {
-                // Spot (tipo 3): replica el Light::Spot de shader.rs.
-                // light_params[i]  = [range, dir.x, dir.y, dir.z]
-                // light_params2[i] = [cos(inner), cos(outer), 0, 0]
-                let to_l = u.light_dirs[i].xyz - in.world_pos;
-                let dist = length(to_l);
-                if (dist > 1e-6) {
-                    let l = to_l / dist;
-                    let ndotl = dot(n, l);
-                    if (ndotl > 0.0) {
-                        let axis = u.light_params[i].yzw;
-                        let cos_a = dot(l, -axis);
-                        let cos_inner = u.light_params2[i].x;
-                        let cos_outer = u.light_params2[i].y;
-                        if (cos_a > cos_outer) {
-                            let cone = select(
-                                (cos_a - cos_outer) / (cos_inner - cos_outer),
-                                1.0,
-                                cos_a >= cos_inner,
-                            );
-                            let atten = 1.0 / (1.0 + (dist / u.light_params[i].x) * (dist / u.light_params[i].x)) * cone;
-                            result = result + base * light_color * intensity * ndotl * atten;
-                            if (shininess > 0.0) {
-                                let h = normalize(l + v);
-                                let ndoth = dot(n, h);
-                                if (ndoth > 0.0) {
-                                    let spec = pow(ndoth, shininess);
-                                    result = result + light_color * intensity * spec_color * spec * atten;
-                                }
+            }
+        } else {
+            // Spot (tipo 3): replica el Light::Spot de shader.rs.
+            // light_params[i]  = [range, dir.x, dir.y, dir.z]
+            // light_params2[i] = [cos(inner), cos(outer), 0, 0]
+            let to_l = u.light_dirs[i].xyz - in.world_pos;
+            let dist = length(to_l);
+            if (dist > 1e-6) {
+                let l = to_l / dist;
+                let ndotl = dot(n, l);
+                if (ndotl > 0.0) {
+                    let axis = u.light_params[i].yzw;
+                    let cos_a = dot(l, -axis);
+                    let cos_inner = u.light_params2[i].x;
+                    let cos_outer = u.light_params2[i].y;
+                    if (cos_a > cos_outer) {
+                        let cone = select(
+                            (cos_a - cos_outer) / (cos_inner - cos_outer),
+                            1.0,
+                            cos_a >= cos_inner,
+                        );
+                        let atten = 1.0 / (1.0 + (dist / u.light_params[i].x) * (dist / u.light_params[i].x)) * cone;
+                        result = result + base * light_color * intensity * ndotl * atten;
+                        if (shininess > 0.0) {
+                            let h = normalize(l + v);
+                            let ndoth = dot(n, h);
+                            if (ndoth > 0.0) {
+                                let spec = pow(ndoth, shininess);
+                                result = result + light_color * intensity * spec_color * spec * atten;
                             }
                         }
                     }
@@ -572,9 +572,12 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     }
 
     // Sombra inline (M7-95): igual que el rasterizador CPU —
-    // `lit * sh + lit * (1 - sh) * 0.3` (sombra plena = 30% del color).
+    // `lit * sh + lit * (1 - sh) * 0.3`: dims combined lighting, not per-light shadows.
     let sh = shadow_factor(in.world_pos);
     if (sh < 1.0) {
+        // CPU shade_lighting clamps before the shadow multiplier. Match it
+        // even when bright lights would otherwise saturate after shadows.
+        result = clamp(result, vec3<f32>(0.0), vec3<f32>(1.0));
         result = result * sh + result * (1.0 - sh) * 0.3;
     }
 
