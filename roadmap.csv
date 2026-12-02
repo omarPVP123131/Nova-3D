@@ -1,0 +1,201 @@
+id,milestone_id,milestone,title,description,effort,priority,dependencies
+1,M0,Cimientos & Calidad,Workspace multi-crate,"Partir el motor en `nova3d-core`, `nova3d-render`, `nova3d-engine`, `nova3d-tools`.",M,P0,
+2,M0,Cimientos & Calidad,Feature flags (Cargo features),"Toggles para `software`, `gpu`, `audio`, `network` y backends.",XS,P0,1
+3,M0,Cimientos & Calidad,CI multiplataforma,"GitHub Actions: fmt, clippy `-D warnings`, tests, builds Win/macOS/Linux.",S,P0,
+4,M0,Cimientos & Calidad,Cobertura de tests ≥70 %,"Unit + property tests (quickcheck) en math, clip y rasterizer.",M,P0,
+5,M0,Cimientos & Calidad,Benchmarks con criterion,"Microbenchmarks de pipeline, raster y shading + regresiones.",S,P1,
+6,M0,Cimientos & Calidad,Lints estrictos y política `unsafe`,`#![deny(unsafe_code)]` salvo zonas auditadas y documentadas.,XS,P1,
+7,M0,Cimientos & Calidad,Rustdoc completo,Toda la API pública documentada con ejemplos que compilan.,M,P1,
+8,M0,Cimientos & Calidad,Gestión de errores,`thiserror`/`anyhow`; cero `unwrap`/`expect` en rutas de producción.,S,P0,
+9,M0,Cimientos & Calidad,Logging estructurado,`tracing` con spans y niveles; filtro en runtime.,XS,P1,
+10,M0,Cimientos & Calidad,Versionado y changelog,SemVer + Keep a Changelog + release notes automáticas.,XS,P2,
+11,M0,Cimientos & Calidad,Configuración serializable,"`Config` con TOML/RON, perfiles (dev/release) y overrides.",S,P1,
+12,M0,Cimientos & Calidad,Gobernanza del repo,"LICENSE, CONTRIBUTING, CoC, plantillas de issue/PR.",XS,P2,
+13,M1,Matemáticas & Geometría,SIMD en la librería matemática,Vec2/3/4 y Mat4 con `wide`/portable SIMD y fallback escalar.,L,P0,
+14,M1,Matemáticas & Geometría,Transformaciones estables,Dual-quaternions y TRS sin desviación; composición correcta.,S,P1,13
+15,M1,Matemáticas & Geometría,Tipos de colisión,"AABB, OBB, esfera, plano, rayo, segmento + tests de intersección.",M,P0,
+16,M1,Matemáticas & Geometría,Transformaciones jerárquicas,Árbol con dirty flags y matrices de mundo cacheadas.,M,P1,14
+17,M1,Matemáticas & Geometría,Curvas y splines,"Bézier, Catmull-Rom, B-spline; longitud y reparametrización por arco.",S,P2,
+18,M1,Matemáticas & Geometría,Estructuras espaciales,"Hash grid, BVH y octree para consultas de vecindario.",M,P1,15
+19,M1,Matemáticas & Geometría,Generadores de geometría,"Cilindro, cono, cápsula, icosaesfera, terreno heightfield.",S,P1,
+20,M1,Matemáticas & Geometría,Tessellation y simplificación,Subdivisión y decimación de mallas (LOD offline).,M,P2,
+21,M1,Matemáticas & Geometría,Espacios de color y tonemapping,"sRGB↔linear, ACES/Reinhard, HDR y exposición.",M,P1,
+22,M1,Matemáticas & Geometría,Ruido y RNG procedural,"Perlin/Simplex/value noise, hashing determinista, seed.",S,P2,
+23,M2,Render: pipeline y buffers,Framegraph declarativo,Passes de render como grafo con planificación de recursos.,L,P1,
+24,M2,Render: pipeline y buffers,Blending y transparencia,Mezcla alfa + orden OIT-lite por distancia.,M,P0,
+25,M2,Render: pipeline y buffers,Antialiasing,Supersampling/MSAA por software (resolve) + FXAA.,M,P1,
+26,M2,Render: pipeline y buffers,Depth pre-pass y early-z,Pass de profundidad para reducir overdraw de sombreado.,S,P1,24
+27,M2,Render: pipeline y buffers,Stencil buffer,Operaciones de stencil para efectos y máscaras.,S,P2,
+28,M2,Render: pipeline y buffers,Viewport y scissor configurables,"Clear parcial, múltiples viewports y scissors.",XS,P1,
+29,M2,Render: pipeline y buffers,Render-to-texture y postproceso,R2T + cadena de passes de postproceso.,M,P0,"24,26"
+30,M2,Render: pipeline y buffers,Rasterizador por tiles (binning),Tiled renderer para mejor localidad de caché y paralelismo.,L,P1,
+31,M2,Render: pipeline y buffers,Top-left rule riguroso,Sin seams ni doble-dibujo en bordes compartidos.,S,P1,
+32,M2,Render: pipeline y buffers,Cámaras y viewports múltiples,"Split-screen, mirrors, cámaras de seguridad.",S,P2,
+33,M2,Render: pipeline y buffers,Primitivas de depuración,"Líneas y puntos (wireframe, gizmos, debug draw).",S,P1,
+34,M2,Render: pipeline y buffers,Backface culling robusto,Doble cara + winding consistente y configurable.,XS,P1,
+35,M2,Render: pipeline y buffers,Agrupación por estado,Sorting y batching por material/textura/estado.,M,P1,34
+36,M2,Render: pipeline y buffers,Framebuffer HDR,Buffer de coma flotante + luminancia/adaptación.,M,P2,"21,29"
+37,M3,Texturas & Materiales (PBR),Generación de mipmaps,Cadena de mipmaps + selección trilinear.,M,P0,
+38,M3,Texturas & Materiales (PBR),Filtrado anisotrópico,Aproximación anisotrópica para ángulos rasantes.,S,P2,37
+39,M3,Texturas & Materiales (PBR),Compresión de texturas,BC1–5/ASTC/ETC2 + descompresión en CPU.,L,P1,
+40,M3,Texturas & Materiales (PBR),Atlas y arrays de texturas,Atlas con padding y texture arrays.,M,P1,39
+41,M3,Texturas & Materiales (PBR),Modelo de material PBR,"Albedo, normal, roughness, metallic, AO, emissive.",L,P0,"37,39"
+42,M3,Texturas & Materiales (PBR),Image-based lighting (IBL),Environment maps precomputadas (diffuse + prefilter + BRDF LUT).,L,P1,"41,29"
+43,M3,Texturas & Materiales (PBR),BRDF Cook-Torrance,GGX con conservación de energía.,M,P0,41
+44,M3,Texturas & Materiales (PBR),Normal mapping,Tangent space + bitangente calculadas en import.,M,P0,41
+45,M3,Texturas & Materiales (PBR),Parallax/relief mapping,Parallax occlusion para profundidad de superficie.,M,P2,44
+46,M3,Texturas & Materiales (PBR),Material graph por nodos,Editor y serialización de grafos de material.,L,P2,41
+47,M3,Texturas & Materiales (PBR),Materiales procedurales,"Ruido, gradiente, células como capas de material.",S,P2,22
+48,M3,Texturas & Materiales (PBR),Texture streaming,Carga async con presupuesto de VRAM/RAM.,M,P1,37
+49,M3,Texturas & Materiales (PBR),Modos de wrap completos,"Clamp, repeat, mirror, border + border color.",XS,P1,
+50,M3,Texturas & Materiales (PBR),Transformaciones UV animadas,"Scroll, rotación y escala de UV en runtime.",S,P2,
+51,M4,Iluminación & Sombras,Forward clustered/tiled,Clusterización para soportar decenas de luces.,L,P1,36
+52,M4,Iluminación & Sombras,Path deferred (opcional),G-buffer + deferred shading para muchos materiales.,L,P2,29
+53,M4,Iluminación & Sombras,Shadow maps direccionales (CSM),Cascaded shadow maps con estabilidad.,L,P0,29
+54,M4,Iluminación & Sombras,Shadow maps puntuales,Omni/cubemap shadows para luces de punto.,M,P1,53
+55,M4,Iluminación & Sombras,Sombras suaves,PCF + PCSS/VSM para sombras penumbra.,M,P1,53
+56,M4,Iluminación & Sombras,Bias automático de sombras,Mitigar acne y peter-panning.,S,P1,53
+57,M4,Iluminación & Sombras,Iluminación global ligera,Lightmaps/LPV/voxel GI aproximado.,XL,P2,42
+58,M4,Iluminación & Sombras,Niebla volumétrica,Fog exponencial y volúmenes height-based.,S,P1,29
+59,M4,Iluminación & Sombras,Bloom y glare,Downsample/upsample + lens dirt.,M,P1,36
+60,M4,Iluminación & Sombras,SSAO/HBAO,Oclusión ambiental en espacio de pantalla.,M,P1,29
+61,M4,Iluminación & Sombras,SSR,Reflejos en espacio de pantalla.,M,P2,29
+62,M4,Iluminación & Sombras,TAA y motion blur,Temporal AA con velocity + motion blur.,M,P2,25
+63,M4,Iluminación & Sombras,Color grading con LUT,LUTs 3D para look y tez de color.,S,P1,21
+64,M4,Iluminación & Sombras,Efectos de cámara,"Profundidad de campo, exposición, viñeta, aberración.",M,P2,36
+65,M5,Asset Pipeline & Recursos,AssetManager con handles,"Handles fuertes, refcount y carga perezosa.",M,P0,
+66,M5,Asset Pipeline & Recursos,Carga async con job system,Worker threads y cola de carga sin trabar el frame.,M,P0,65
+67,M5,Asset Pipeline & Recursos,Hot-reload,Recarga en caliente de assets y shaders.,M,P1,65
+68,M5,Asset Pipeline & Recursos,Caché y eviction,LRU con presupuesto y métricas de memoria.,M,P1,65
+69,M5,Asset Pipeline & Recursos,Formatos propios (.nova),Mesh/texture/skeleton binarios con versionado.,L,P1,
+70,M5,Asset Pipeline & Recursos,Importador glTF 2.0,"Mesh, skin, morph targets, materiales y animaciones.",L,P0,"65,69"
+71,M5,Asset Pipeline & Recursos,Importadores FBX/USD,FBX y USD vía conversión; OBJ ampliado.,M,P2,70
+72,M5,Asset Pipeline & Recursos,Cooker offline,"Compresión, mipmaps, tangentes y LOD al empaquetar.",L,P1,"69,37,39"
+73,M5,Asset Pipeline & Recursos,Manifiesto y deltas,Manifiesto versionado + diffs para patches.,M,P1,72
+74,M5,Asset Pipeline & Recursos,Virtual filesystem,Mounts tipo pak/zip + soporte de mods.,M,P1,68
+75,M5,Asset Pipeline & Recursos,Streaming de mundo,Carga de chunks y LOD asíncrono por región.,L,P2,"66,74"
+76,M5,Asset Pipeline & Recursos,Prefabs e instanciación,Plantillas de entidad reutilizables.,S,P0,103
+77,M5,Asset Pipeline & Recursos,Grafo de dependencias,Resolución de dependencias entre assets.,M,P1,65
+78,M5,Asset Pipeline & Recursos,Validación de assets,"Refs rotas, UV/normas, budget y reportes.",S,P1,77
+79,M6,Gestión de Escena & Culling,Scene graph,Jerarquía de entidades con herencia de transform.,M,P0,16
+80,M6,Gestión de Escena & Culling,Frustum culling,Descarte por AABB/OBB por cámara.,M,P0,15
+81,M6,Gestión de Escena & Culling,Occlusion culling,Hierarchical-Z / portales para oclusión.,L,P2,80
+82,M6,Gestión de Escena & Culling,Acelerador espacial de render,BVH/octree reutilizable para render y broadphase.,M,P1,"18,80"
+83,M6,Gestión de Escena & Culling,LOD y transiciones,LOD por distancia + dithering en el cambio.,M,P1,20
+84,M6,Gestión de Escena & Culling,Instancing,"Dibujo masivo (vegetación, partículas, multitudes).",M,P1,35
+85,M6,Gestión de Escena & Culling,Sorting de colas de render,"Por material, transparencia y estado.",S,P1,35
+86,M6,Gestión de Escena & Culling,Sub-escenas y carga aditiva,Carga/descarga parcial de escenas.,S,P2,75
+87,M6,Gestión de Escena & Culling,Particionado de mundo,Sectores/streaming para mundos grandes.,L,P2,"75,82"
+88,M6,Gestión de Escena & Culling,Raycast y queries de render,Picking y consultas de visibilidad.,S,P1,82
+89,M6,Gestión de Escena & Culling,Cámaras múltiples,"Render de varias cámaras (split-screen, reflexión).",S,P2,32
+90,M6,Gestión de Escena & Culling,Persistencia de escena,Save/load binario de entidades y estado.,M,P1,103
+91,M7,Abstracción gráfica,Trait de Backend unificado,"`Backend`: device, queues, passes, recursos.",L,P0,
+92,M7,Abstracción gráfica,Backend software como trait,Adaptar el rasterizador actual al trait.,M,P0,91
+93,M7,Abstracción gráfica,Backend wgpu,Vulkan/Metal/DX12/WebGPU vía wgpu.,L,P1,91
+94,M7,Abstracción gráfica,Selección automática de backend,Detección de capacidades y fallback.,S,P1,"91,92,93"
+95,M7,Abstracción gráfica,Abstracción de shaders,WGSL/SPIR-V + un DSL propio o macros.,L,P1,93
+96,M7,Abstracción gráfica,Variantes y cross-compile de shaders,Permutaciones por features + caches.,M,P1,95
+97,M7,Abstracción gráfica,Recursos portables,"Buffers, texturas, samplers backend-agnósticos.",M,P0,91
+98,M7,Abstracción gráfica,Pipeline state objects,PSO con caché para evitar recompilaciones.,S,P1,97
+99,M7,Abstracción gráfica,Recuperación de device loss,Recreación de recursos tras pérdida de GPU.,M,P1,93
+100,M7,Abstracción gráfica,Presupuesto y selección de adaptador,Elección de GPU discreta/integrada por VRAM.,S,P1,93
+101,M7,Abstracción gráfica,Modo headless determinista,Software fallback para tests y servidores.,M,P1,92
+102,M7,Abstracción gráfica,Capa de validación y métricas,Validación de uso + contadores de GPU.,S,P2,97
+103,M8,Runtime del juego,Arquitectura ECS,"Archetypes SoA, queries y componentes.",L,P0,
+104,M8,Runtime del juego,Componentes estándar,"Transform, MeshRenderer, Camera, Light, Tag.",M,P0,103
+105,M8,Runtime del juego,Scheduler de sistemas,"Dependencias, paralelismo y ordering.",L,P1,103
+106,M8,Runtime del juego,Eventos y mensajería,Bus pub/sub tipado y comandos diferidos.,M,P0,103
+107,M8,Runtime del juego,Bucle de juego,"Timestep fijo + variable (acumulador), VSync.",M,P0,"103,105"
+108,M8,Runtime del juego,Relojes y timescale,"Reloj de juego, timescale, pausa, slow-mo.",S,P1,107
+109,M8,Runtime del juego,Scripting de gameplay,Lua/Rhai o DSL con bindings seguros.,L,P1,103
+110,M8,Runtime del juego,Estados y cargador de escena,FSM/HSM de juego + transiciones.,M,P0,86
+111,M8,Runtime del juego,Savegame / serialización,Snapshot del mundo con migración de versiones.,M,P1,90
+112,M8,Runtime del juego,Object pooling,Pools para cero allocaciones en el hot path.,M,P0,103
+113,M8,Runtime del juego,Sistema de plugins,Módulos cargables y registro de sistemas.,M,P1,105
+114,M8,Runtime del juego,Undo/redo,Comandos para editor y herramientas de gameplay.,S,P2,106
+115,M8,Runtime del juego,Profiling de sistemas,Tracy/perfetto por sistema y coroutine.,S,P1,5
+116,M8,Runtime del juego,Determinismo opcional,"Semilla, fixed-point y snapshots reproducibles.",M,P2,107
+117,M9,Subsistemas,Input core,"Teclado, ratón, gamepad con polling + eventos.",M,P0,
+118,M9,Subsistemas,Input touch y háptica,"Multitouch, gestores y vibración en móvil.",S,P2,117
+119,M9,Subsistemas,Action mapping,Bindings rebindables (actions/contexts).,M,P0,117
+120,M9,Subsistemas,Audio: mixer y buses,"Mixer, buses, ducking y 3D posicional.",L,P0,65
+121,M9,Subsistemas,Audio: streaming y códecs,"Vorbis/Opus, streaming y DSP (reverb/EQ).",M,P1,120
+122,M9,Subsistemas,Física: rigidbodies,"Integración con `rapier` (cuerpos, colliders).",L,P0,15
+123,M9,Subsistemas,Character controller,"Kinematic CC, raycasts, triggers, escaleras.",M,P0,122
+124,M9,Subsistemas,Articulaciones y ragdoll,"Joints, constraints y ragdoll.",M,P2,122
+125,M9,Subsistemas,Animación esquelética,"Skinning, blend trees, state machine.",L,P0,"70,103"
+126,M9,Subsistemas,Retargeting y root motion,"IK, retargeting de esqueletos, root motion.",M,P1,125
+127,M9,Subsistemas,Sistema de partículas,"CPU/instanced, módulos, curvas y emission.",M,P1,84
+128,M9,Subsistemas,Pathfinding y navmesh,"Generación de navmesh, A*, funnels.",L,P1,82
+129,M9,Subsistemas,Steering y flocking,Behaviors de grupo y navegación orgánica.,S,P2,128
+130,M9,Subsistemas,Audio espacial + reverb,Zonas de reverb y oclusión de audio.,S,P1,121
+131,M9,Subsistemas,Reproductor de cinemáticas,Video theora/av1 sincronizado.,M,P2,
+132,M9,Subsistemas,Localización e i18n,"Strings, locales, fallback y formato.",S,P1,
+133,M9,Subsistemas,Director de cámara,"Rails, shakes, composición y framing.",M,P1,107
+134,M9,Subsistemas,Scripting de FX,Post-FX y eventos visuales por script.,S,P2,109
+135,M9,Subsistemas,IA: behavior trees,BT/blackboard y utility AI.,M,P2,128
+136,M9,Subsistemas,Networking base,Cliente/servidor + netcode determinista.,XL,P2,116
+137,M10,UI/UX Toolkit,Núcleo de UI,"Árbol de widgets, layout flex/grid, retención + IM.",L,P0,103
+138,M10,UI/UX Toolkit,Estilos y temas,"Skins, temas y cascada de estilos.",M,P1,137
+139,M10,UI/UX Toolkit,Render de texto,"Atlas de fuentes, shaping (HarfBuzz), kerning, RTL.",L,P0,137
+140,M10,UI/UX Toolkit,Texto SDF,Fuentes SDF para escalado nítido y contorno.,M,P1,139
+141,M10,UI/UX Toolkit,Eventos de UI,"Focus, hover, drag, drop y entrada de teclado.",M,P0,137
+142,M10,UI/UX Toolkit,Layout responsivo,"Anclas, safe areas y adaptación a resolución.",S,P1,137
+143,M10,UI/UX Toolkit,Widgets de datos,"Listas, tablas, scroll y virtualización.",M,P1,137
+144,M10,UI/UX Toolkit,Animación de UI,"Easings, transiciones y micro-feedback.",S,P1,138
+145,M10,UI/UX Toolkit,Navegación con gamepad,Menús navegables por teclado/gamepad.,S,P1,141
+146,M10,UI/UX Toolkit,UI en el mundo (world-space),Canvas a textura posicionado en 3D.,S,P2,29
+147,M10,UI/UX Toolkit,Accesibilidad,"Contraste, escalado, lectura y nav. asistida.",S,P2,141
+148,M10,UI/UX Toolkit,Editor visual de UI,WYSIWYG de pantallas y flujos.,M,P2,137
+149,M11,"Tooling, Editor & DevEx",Editor embebido,"Viewport, outliner, inspector (egui o propio).",L,P0,"137,103"
+150,M11,"Tooling, Editor & DevEx",Gizmos y snapping,Move/rotate/scale + grid snapping.,M,P0,149
+151,M11,"Tooling, Editor & DevEx",Edición de escena,"Multi-select, copy/paste, undo/redo.",M,P0,149
+152,M11,"Tooling, Editor & DevEx",Asset browser,Navegador con previews/thumbnails.,M,P1,65
+153,M11,"Tooling, Editor & DevEx",Visores de material/malla,Preview con controles de luz.,M,P1,41
+154,M11,"Tooling, Editor & DevEx",Timeline de animación,Edición de clips y mezclas.,M,P2,125
+155,M11,"Tooling, Editor & DevEx",Play-in-editor,PIE con pausa/step y recarga de scripts.,S,P1,107
+156,M11,"Tooling, Editor & DevEx",Profiler in-editor,CPU/GPU/memoria + overlay de stats.,M,P1,115
+157,M11,"Tooling, Editor & DevEx",Consola de desarrollo,"Cvars, comandos y cheats en runtime.",S,P1,9
+158,M11,"Tooling, Editor & DevEx",Build desde el editor,Empaquetado one-click por plataforma.,S,P1,177
+159,M11,"Tooling, Editor & DevEx",Editor de scripts,Resaltado + live reload integrado.,M,P2,109
+160,M11,"Tooling, Editor & DevEx",Scene diffs y VCS,Versionado y diffs de escenas/escritas.,S,P2,151
+161,M11,"Tooling, Editor & DevEx",Import GUI con presets,Presets de importación reutilizables.,M,P2,72
+162,M11,"Tooling, Editor & DevEx",Docs y tutoriales del editor,"Tooltips, tours y ayuda contextual.",S,P2,149
+163,M12,Rendimiento & Optimización,Paralelismo total del pipeline,"Setup, raster, shading y submit en paralelo.",L,P0,"30,105"
+164,M12,Rendimiento & Optimización,SIMD verificado en hot loops,SWAR/auto-vectorización comprobada en asm.,M,P1,13
+165,M12,Rendimiento & Optimización,Layout cache-friendly,"SoA, batching por tile y prefetch.",M,P1,30
+166,M12,Rendimiento & Optimización,Presupuesto de frame (16.6 ms),Alertas de spike y telemetría por frame.,S,P1,115
+167,M12,Rendimiento & Optimización,Gestión de memoria,"Arenas, pool allocators, cero alloc en runtime.",M,P0,112
+168,M12,Rendimiento & Optimización,LOD automático + impostores,Billboards/impostores a distancia.,M,P1,83
+169,M12,Rendimiento & Optimización,Async compute/GPU overlap,Solapamiento de passes cuando aplique.,M,P2,23
+170,M12,Rendimiento & Optimización,Regresiones de perf en CI,Benchmarks con umbrales y alertas.,S,P1,5
+171,M12,Rendimiento & Optimización,Static batching,Fusión de geometría estática por chunk.,M,P1,35
+172,M12,Rendimiento & Optimización,Deduplicación geom/texturas,Hashing y dedupe para reducir memoria.,S,P2,39
+173,M13,"Plataforma, Build & Distribución",Ventana nativa,"winit + contextos, DPI, fullscreen, icono.",M,P0,
+174,M13,"Plataforma, Build & Distribución",Escritorio: Win/macOS/Linux,Builds y empaquetado nativo por SO.,M,P0,173
+175,M13,"Plataforma, Build & Distribución",Web (WASM + WebGPU),Compilación a wasm y canvas/WebGPU.,M,P1,93
+176,M13,"Plataforma, Build & Distribución",Móvil: iOS/Android,Backends táctiles y packaging base.,L,P2,173
+177,M13,"Plataforma, Build & Distribución",Instaladores por plataforma,MSI/DMG/AppImage/Flatpak/Snap.,M,P1,174
+178,M13,"Plataforma, Build & Distribución",Auto-updater,Versionado de builds y actualizaciones.,M,P2,73
+179,M13,"Plataforma, Build & Distribución",Firmado y metadatos,"Codesign/notarization, íconos, manifest.",S,P1,174
+180,M13,"Plataforma, Build & Distribución",Config por plataforma,Calidad/resolución/controles según dispositivo.,S,P1,11
+181,M13,"Plataforma, Build & Distribución",Telemetría y crash reporting,"Opt-in, minidumps y reportes anónimos.",M,P1,9
+182,M13,"Plataforma, Build & Distribución",CI/CD de release,"Artefactos, changelog y publicación automáticos.",S,P1,3
+183,M14,"API ergonómica, Docs & Onboarding",API de alto nivel,`Game::new().add_scene(..).run()` con sensatez por defecto.,L,P0,107
+184,M14,"API ergonómica, Docs & Onboarding",Builders fluidos,"DSL/builder para escenas, entidades y materiales.",M,P0,"103,183"
+185,M14,"API ergonómica, Docs & Onboarding",Macros de registro,Registro declarativo de componentes y sistemas.,S,P1,103
+186,M14,"API ergonómica, Docs & Onboarding",Ejemplos por género,"Mini-juegos 2D, 3D y plataformas completos.",M,P1,183
+187,M14,"API ergonómica, Docs & Onboarding",Guías paso a paso,Getting started + guías de conceptos clave.,M,P1,7
+188,M14,"API ergonómica, Docs & Onboarding",Referencia de API buscable,Rustdoc con búsqueda y cross-links.,S,P1,7
+189,M14,"API ergonómica, Docs & Onboarding",Cookbook de recetas,Soluciones comunes listas para copiar.,S,P2,187
+190,M14,"API ergonómica, Docs & Onboarding",CLI `nova new`,Plantilla de proyecto y andamiaje.,S,P1,183
+191,M14,"API ergonómica, Docs & Onboarding",Política de estabilidad,"API linting, SemVer y compat documentada.",S,P1,10
+192,M14,"API ergonómica, Docs & Onboarding",Dogfooding con su juego,Desarrollar el juego real sobre el motor.,M,P1,183
+193,M15,Producción: QA & Lanzamiento,Tests E2E de render (golden),Imágenes de referencia y regresión visual.,L,P0,101
+194,M15,Producción: QA & Lanzamiento,Benchmarks con objetivos,Suite de performance con metas por hw.,M,P1,5
+195,M15,Producción: QA & Lanzamiento,Reproducibilidad de bugs,Grabación/replay de inputs para reportes.,M,P1,116
+196,M15,Producción: QA & Lanzamiento,Matriz HW/SO probada,Requisitos mínimos/recomendados validados.,M,P1,174
+197,M15,Producción: QA & Lanzamiento,Hardening y resiliencia,Degradación elegante ante fallos de GPU/assets.,M,P0,"99,8"
+198,M15,Producción: QA & Lanzamiento,Auditoría de seguridad,"cargo-audit, supply chain y revisión de `unsafe`.",S,P1,6
+199,M15,Producción: QA & Lanzamiento,Runbooks de release,Procedimientos de release/upgrade y soporte.,S,P1,182
+200,M15,Producción: QA & Lanzamiento,Release 1.0,"Feature freeze, tag, anuncio y roadmap v2 público.",S,P0,193-199

@@ -1,0 +1,24 @@
+test measure ... case=cloned mipmaps=false adapter=llvmpipe (LLVM 19.1.7, 256 bits) | Vulkan | Cpu first_ms=8.883 median_ms=0.643 p90_ms=0.831 cached_bindings=1 draws=1
+max_rss_kib=98672
+test measure ... case=cloned mipmaps=false adapter=llvmpipe (LLVM 19.1.7, 256 bits) | Vulkan | Cpu first_ms=8.531 median_ms=0.699 p90_ms=0.803 cached_bindings=1 draws=1
+max_rss_kib=98920
+test measure ... case=cloned mipmaps=false adapter=llvmpipe (LLVM 19.1.7, 256 bits) | Vulkan | Cpu first_ms=8.200 median_ms=0.631 p90_ms=0.788 cached_bindings=1 draws=1
+max_rss_kib=98736
+test measure ... case=cloned mipmaps=true adapter=llvmpipe (LLVM 19.1.7, 256 bits) | Vulkan | Cpu first_ms=26.170 median_ms=0.618 p90_ms=0.745 cached_bindings=1 draws=1
+max_rss_kib=99288
+test measure ... case=cloned mipmaps=true adapter=llvmpipe (LLVM 19.1.7, 256 bits) | Vulkan | Cpu first_ms=25.941 median_ms=0.665 p90_ms=0.794 cached_bindings=1 draws=1
+max_rss_kib=99284
+test measure ... case=cloned mipmaps=true adapter=llvmpipe (LLVM 19.1.7, 256 bits) | Vulkan | Cpu first_ms=29.121 median_ms=0.723 p90_ms=0.787 cached_bindings=1 draws=1
+max_rss_kib=99408
+test measure ... case=distinct mipmaps=false adapter=llvmpipe (LLVM 19.1.7, 256 bits) | Vulkan | Cpu first_ms=27.654 median_ms=0.910 p90_ms=1.061 cached_bindings=16 draws=16
+max_rss_kib=146344
+test measure ... case=distinct mipmaps=false adapter=llvmpipe (LLVM 19.1.7, 256 bits) | Vulkan | Cpu first_ms=26.400 median_ms=0.913 p90_ms=1.229 cached_bindings=16 draws=16
+max_rss_kib=146424
+test measure ... case=distinct mipmaps=false adapter=llvmpipe (LLVM 19.1.7, 256 bits) | Vulkan | Cpu first_ms=27.839 median_ms=0.936 p90_ms=1.093 cached_bindings=16 draws=16
+max_rss_kib=146428
+test measure ... case=distinct mipmaps=true adapter=llvmpipe (LLVM 19.1.7, 256 bits) | Vulkan | Cpu first_ms=303.726 median_ms=0.948 p90_ms=1.107 cached_bindings=16 draws=16
+max_rss_kib=157472
+test measure ... case=distinct mipmaps=true adapter=llvmpipe (LLVM 19.1.7, 256 bits) | Vulkan | Cpu first_ms=313.904 median_ms=0.950 p90_ms=1.362 cached_bindings=16 draws=16
+max_rss_kib=158472
+test measure ... case=distinct mipmaps=true adapter=llvmpipe (LLVM 19.1.7, 256 bits) | Vulkan | Cpu first_ms=315.162 median_ms=1.097 p90_ms=1.297 cached_bindings=16 draws=16
+max_rss_kib=157740

@@ -1,0 +1,3 @@
+adapter: llvmpipe (LLVM 19.1.7, 256 bits) | Vulkan | Cpu | surface: Bgra8Unorm
+resize=640x480
+presented=180 uploads=2 resources=2 bindings=3 draws=3

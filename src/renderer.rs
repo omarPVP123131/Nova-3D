@@ -1,0 +1,332 @@
+//! The renderer: runs the whole pipeline and writes a [`Framebuffer`].
+
+use crate::backend::{Backend, RenderMode};
+use crate::camera::Camera;
+use crate::clip::{clip_triangle, triangle_fully_inside, ClipVertex};
+use crate::color::Color;
+use crate::framebuffer::Framebuffer;
+use crate::material::{Material, ShadeMode};
+use crate::math::Vec4;
+use crate::rasterizer::{project, rasterize_band, SetupTri, ShadowCtx};
+use crate::scene::Scene;
+use crate::shader::shade_lighting;
+use rayon::prelude::*;
+
+/// The reference software (CPU) backend.
+pub struct SoftwareBackend {
+    pub width: u32,
+    pub height: u32,
+    pub band_height: u32,
+    pub cull_backfaces: bool,
+    pub cull_frustum: bool,
+    pub msaa: u32,
+    pub mode: RenderMode,
+    /// Optional shadow map data for inline shadow mapping.
+    pub shadow_map: Option<Vec<f32>>,
+    pub shadow_width: u32,
+    pub shadow_height: u32,
+    pub shadow_vp: Option<crate::math::Mat4>,
+    pub shadow_bias: f32,
+    pub shadow_pcf: u32,
+    pub shadow_darkness: f32,
+    /// Cull front faces in shadow pass (renders back faces) to avoid self-shadowing.
+    pub shadow_cull_front: bool,
+}
+
+impl SoftwareBackend {
+    pub fn new(width: u32, height: u32) -> Self {
+        Self {
+            width,
+            height,
+            band_height: 32,
+            cull_backfaces: false,
+            cull_frustum: true,
+            msaa: 1,
+            mode: RenderMode::Shaded,
+            shadow_map: None,
+            shadow_width: 0,
+            shadow_height: 0,
+            shadow_vp: None,
+            shadow_bias: 0.003,
+            shadow_pcf: 3,
+            shadow_darkness: 0.4,
+            shadow_cull_front: true,
+        }
+    }
+    /// Render with shared retro settings (color pass runs after rasterization).
+    /// For MSAA, the existing CPU snap grid is in supersampled pixels.
+    pub fn render_scene_with_retro(&self, scene: &Scene, camera: &Camera, settings: crate::retro_style::RetroSettings) -> Framebuffer {
+        let settings = settings.normalized();
+        let mut frame = self.render_scene_with_snap_impl(scene, camera, settings.vertex_snap, true);
+        crate::retro_style::apply_color_settings(&mut frame, settings);
+        frame
+    }
+    /// Render with optional screen-space vertex snapping, in internal pixels.
+    /// Values outside 0.01–64 pixels (or non-finite) disable snapping. This is an artistic effect,
+    /// not accurate PS1 emulation; it may create visible seams and jitter.
+    pub fn render_scene_with_vertex_snap(&self, scene: &Scene, camera: &Camera, snap: f32) -> Framebuffer {
+        self.render_scene_with_snap_impl(scene, camera, snap, false)
+    }
+    // The shared settings API snaps before clipping to match the GPU vertex
+    // stage. The old public method keeps its original after-clipping behavior.
+    fn render_scene_with_snap_impl(&self, scene: &Scene, camera: &Camera, snap: f32, before_clip: bool) -> Framebuffer {
+        let snap = if snap.is_finite() && (0.01..=64.0).contains(&snap) { snap } else { 0.0 };
+        let scale = self.msaa.max(1);
+        let iw = self.width * scale;
+        let ih = self.height * scale;
+        let mut fb = Framebuffer::new_cleared(iw, ih, scene.background);
+
+        let wf = iw as f32;
+        let hf = ih as f32;
+        let proj = |cv: &ClipVertex| {
+            let mut vertex = project(cv, wf, hf);
+            if snap > 0.0 && !before_clip {
+                vertex.sx = (vertex.sx / snap).round() * snap;
+                vertex.sy = (vertex.sy / snap).round() * snap;
+            }
+            vertex
+        };
+        // Match the GPU vertex stage's screen grid and preserve clip z/w.
+        let snap_clip = |mut cv: ClipVertex| {
+            if before_clip && snap > 0.0 && cv.clip.w > 0.000001 {
+                let w = cv.clip.w;
+                let sx = (cv.clip.x / w * 0.5 + 0.5) * wf;
+                let sy = (0.5 - cv.clip.y / w * 0.5) * hf;
+                let px = (sx / snap).round() * snap;
+                let py = (sy / snap).round() * snap;
+                cv.clip.x = (px / wf * 2.0 - 1.0) * w;
+                cv.clip.y = (1.0 - py / hf * 2.0) * w;
+            }
+            cv
+        };
+        let vp = camera.projection().mul_mat(&camera.view());
+        let cam_pos = camera.position;
+        let lights = &scene.lights;
+
+        let mut setup: Vec<SetupTri> = Vec::new();
+        let mut materials: Vec<&Material> = Vec::new();
+
+        for obj in &scene.objects {
+            let model = obj.transform;
+            if self.cull_frustum {
+                let (bmin, bmax) = crate::culling::mesh_aabb_world(&obj.mesh, &model);
+                if crate::culling::is_outside_frustum(&vp, bmin, bmax) {
+                    continue;
+                }
+            }
+            let mat_idx = materials.len();
+            materials.push(&obj.material);
+            let normal_mat = model.normal_matrix();
+            let shade_mode = obj.material.shade_mode;
+
+            for (i0, i1, i2) in obj.mesh.triangles() {
+                let v0 = obj.mesh.vertices[i0 as usize];
+                let v1 = obj.mesh.vertices[i1 as usize];
+                let v2 = obj.mesh.vertices[i2 as usize];
+
+                let wp0 = model.transform_point(v0.position);
+                let wp1 = model.transform_point(v1.position);
+                let wp2 = model.transform_point(v2.position);
+
+                let wn0 = normal_mat.transform_dir(v0.normal).normalize();
+                let wn1 = normal_mat.transform_dir(v1.normal).normalize();
+                let wn2 = normal_mat.transform_dir(v2.normal).normalize();
+
+                let flat_normal = (wp1 - wp0).cross(wp2 - wp0).normalize();
+
+                let gouraud = shade_mode == ShadeMode::Gouraud;
+                let color0 = if gouraud {
+                    shade_lighting(
+                        wn0,
+                        wp0,
+                        (cam_pos - wp0).normalize(),
+                        &obj.material,
+                        obj.material.albedo,
+                        lights,
+                    )
+                } else {
+                    Color::WHITE
+                };
+                let color1 = if gouraud {
+                    shade_lighting(
+                        wn1,
+                        wp1,
+                        (cam_pos - wp1).normalize(),
+                        &obj.material,
+                        obj.material.albedo,
+                        lights,
+                    )
+                } else {
+                    Color::WHITE
+                };
+                let color2 = if gouraud {
+                    shade_lighting(
+                        wn2,
+                        wp2,
+                        (cam_pos - wp2).normalize(),
+                        &obj.material,
+                        obj.material.albedo,
+                        lights,
+                    )
+                } else {
+                    Color::WHITE
+                };
+
+                let cv0 = snap_clip(ClipVertex {
+                    clip: vp.transform_vec4(Vec4::from_vec3(wp0, 1.0)),
+                    world_pos: wp0,
+                    normal: wn0,
+                    uv: v0.uv,
+                    color: color0,
+                });
+                let cv1 = snap_clip(ClipVertex {
+                    clip: vp.transform_vec4(Vec4::from_vec3(wp1, 1.0)),
+                    world_pos: wp1,
+                    normal: wn1,
+                    uv: v1.uv,
+                    color: color1,
+                });
+                let cv2 = snap_clip(ClipVertex {
+                    clip: vp.transform_vec4(Vec4::from_vec3(wp2, 1.0)),
+                    world_pos: wp2,
+                    normal: wn2,
+                    uv: v2.uv,
+                    color: color2,
+                });
+
+                if triangle_fully_inside(&cv0, &cv1, &cv2) {
+                    // Clipping would return these three vertices unchanged.
+                    setup.push(SetupTri {
+                        v: [proj(&cv0), proj(&cv1), proj(&cv2)],
+                        material: mat_idx,
+                        flat_normal,
+                        shade_mode,
+                    });
+                } else {
+                    let polygon = clip_triangle(cv0, cv1, cv2);
+                    if polygon.len() < 3 { continue; }
+                    let p0 = proj(&polygon[0]);
+                    for k in 1..polygon.len() - 1 {
+                        let pa = proj(&polygon[k]);
+                        let pb = proj(&polygon[k + 1]);
+                        setup.push(SetupTri {
+                            v: [p0, pa, pb],
+                            material: mat_idx,
+                            flat_normal,
+                            shade_mode,
+                        });
+                    }
+                }
+            }
+        }
+
+        // Build shadow context if available.
+        let sc = match (&self.shadow_map, &self.shadow_vp) {
+            (Some(map), Some(lvp)) => Some(ShadowCtx {
+                map: map.as_slice(),
+                width: self.shadow_width,
+                height: self.shadow_height,
+                light_vp: *lvp,
+                bias: self.shadow_bias,
+                pcf: self.shadow_pcf,
+                darkness: self.shadow_darkness,
+            }),
+            _ => None,
+        };
+
+        let chunk = (iw * self.band_height) as usize;
+        let mode = self.mode;
+        let sc_ref = sc.as_ref();
+        fb.pixels
+            .par_chunks_mut(chunk)
+            .enumerate()
+            .for_each(|(band_index, band)| {
+                let y0 = band_index as u32 * self.band_height;
+                rasterize_band(
+                    band,
+                    y0,
+                    iw,
+                    &setup,
+                    &materials,
+                    lights,
+                    cam_pos,
+                    self.cull_backfaces,
+                    mode,
+                    sc_ref,
+                );
+            });
+
+        if scale <= 1 {
+            return fb;
+        }
+        let s = scale as usize;
+        let mut out = Framebuffer::new(self.width, self.height);
+        out.clear(scene.background);
+        for y in 0..self.height as usize {
+            for x in 0..self.width as usize {
+                let mut acc = [0u32; 4];
+                for dy in 0..s {
+                    for dx in 0..s {
+                        let c = fb.pixels[(y * s + dy) * iw as usize + (x * s + dx)].color;
+                        acc[0] += c[0] as u32;
+                        acc[1] += c[1] as u32;
+                        acc[2] += c[2] as u32;
+                        acc[3] += c[3] as u32;
+                    }
+                }
+                let n = (s * s) as u32;
+                out.pixels[y * self.width as usize + x].color = [
+                    (acc[0] / n) as u8,
+                    (acc[1] / n) as u8,
+                    (acc[2] / n) as u8,
+                    (acc[3] / n) as u8,
+                ];
+            }
+        }
+        out
+    }
+}
+
+impl Backend for SoftwareBackend {
+    fn name(&self) -> &'static str { "software" }
+    fn render_scene(&self, scene: &Scene, camera: &Camera) -> Framebuffer {
+        self.render_scene_with_vertex_snap(scene, camera, 0.0)
+    }
+}
+
+/// Public entry point.
+pub struct Renderer {
+    pub width: u32,
+    pub height: u32,
+    backend: Box<dyn Backend>,
+}
+
+impl Renderer {
+    pub fn new(width: u32, height: u32) -> Self {
+        Self::with_backend(width, height, Box::new(SoftwareBackend::new(width, height)))
+    }
+
+    pub fn with_mode(width: u32, height: u32, mode: RenderMode) -> Self {
+        let backend = SoftwareBackend {
+            mode,
+            ..SoftwareBackend::new(width, height)
+        };
+        Self::with_backend(width, height, Box::new(backend))
+    }
+
+    pub fn with_backend(width: u32, height: u32, backend: Box<dyn Backend>) -> Self {
+        Self {
+            width,
+            height,
+            backend,
+        }
+    }
+
+    pub fn render(&self, scene: &Scene, camera: &Camera) -> Framebuffer {
+        self.backend.render_scene(scene, camera)
+    }
+
+    pub fn backend_name(&self) -> &'static str {
+        self.backend.name()
+    }
+}

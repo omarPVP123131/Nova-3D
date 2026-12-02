@@ -1,0 +1,42 @@
+[package]
+name = "nova3d"
+version = "0.1.0"
+edition = "2021"
+authors = ["Nova 3D"]
+description = "Nova 3D — a software (CPU) 3D rendering engine written in Rust"
+license = "MIT"
+
+[lib]
+name = "nova3d"
+path = "src/lib.rs"
+
+[[bin]]
+name = "nova3d"
+path = "src/main.rs"
+
+[features]
+default = ["software-render"]
+software-render = []
+gpu = ["dep:wgpu", "dep:bytemuck", "dep:pollster"]
+audio = ["dep:cpal"]
+network = []
+editor = []
+# Formatos adicionales, opcionales para evitar codecs que el juego no usa.
+image-formats = ["image/default-formats"]
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+rayon = "1.10"
+wgpu = { version = "22", optional = true }
+bytemuck = { version = "1", features = ["derive"], optional = true }
+pollster = { version = "0.3", optional = true }
+cpal = { version = "0.15", optional = true }
+
+[dev-dependencies]
+proptest = "1"
+minifb = "0.27"
+# Misma versión que usa wgpu 22 — permite validar el shader WGSL en CI sin GPU.
+naga = { version = "22", features = ["wgsl-in"] }
+
+# Los perfiles de compilación viven en el Cargo.toml de la RAÍZ del workspace
+# (ultrarendimiento compartido: fat LTO + codegen-units 1 + abort).

@@ -1,0 +1,11 @@
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+     Running tests/gpu_mipmap_regression.rs (/home/user/zombies-nova/target/debug/build/nova3d/1dde056cef1d31dd/out/gpu_mipmap_regression-1dde056cef1d31dd)
+
+running 2 tests
+test mipmaps_reduce_checker_minification_and_toggling_refreshes_cache ... adapter: llvmpipe (LLVM 19.1.7, 256 bits) | Vulkan | Cpu
+center deviation from gray: off=30.94, on=0.00
+ok
+test non_power_of_two_and_one_pixel_wide_upload_all_levels ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+

@@ -1,0 +1,5 @@
+test cpu_modes_and_clipping_hashes ... case=shaded hash=65d081a34c43eddd
+case=shaded_shadow hash=c387ef9dc62f4e9d
+case=depth hash=4ca567511fe71f25
+case=normal hash=d33a36c755ed7125
+case=msaa hash=1cb15a2d30b42045

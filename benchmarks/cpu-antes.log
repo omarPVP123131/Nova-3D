@@ -1,0 +1,10 @@
+--- before ---
+test cpu_scenes ... scene=showcase size=320x240 median_ms=5.198 p90_ms=6.328 hash=d1f485d949aeb1cd threads=2
+scene=showcase_gouraud size=320x240 median_ms=4.062 p90_ms=4.847 hash=05f53bdbf6fe2fd2 threads=2
+scene=geometry size=320x240 median_ms=6.799 p90_ms=7.217 hash=6d3a5a40e4dec745 threads=2
+test cpu_scenes ... scene=showcase size=320x240 median_ms=5.188 p90_ms=6.222 hash=d1f485d949aeb1cd threads=2
+scene=showcase_gouraud size=320x240 median_ms=3.922 p90_ms=4.708 hash=05f53bdbf6fe2fd2 threads=2
+scene=geometry size=320x240 median_ms=6.882 p90_ms=7.365 hash=6d3a5a40e4dec745 threads=2
+test cpu_scenes ... scene=showcase size=320x240 median_ms=5.745 p90_ms=6.683 hash=d1f485d949aeb1cd threads=2
+scene=showcase_gouraud size=320x240 median_ms=4.047 p90_ms=5.809 hash=05f53bdbf6fe2fd2 threads=2
+scene=geometry size=320x240 median_ms=6.878 p90_ms=7.302 hash=6d3a5a40e4dec745 threads=2

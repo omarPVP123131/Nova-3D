@@ -1,0 +1,218 @@
+# Nova 3D
+
+**Nova 3D** is a from-scratch **software** (CPU) 3D rendering engine written in Rust.
+The entire core graphics pipeline runs on the CPU and is parallelized across
+cores with [`rayon`](https://docs.rs/rayon) — no OpenGL, no Vulkan required.
+
+An **optional GPU backend** (`gpu` feature) built on [wgpu](https://wgpu.rs) 22
+(Vulkan/DX12/Metal) is also available for the same scenes; see
+[`GPU_TESTING.md`](GPU_TESTING.md).
+
+It is structured as a small game-engine-style library plus a demo binary.
+
+> **Texture API change:** textures now use shared copy-on-write pixels and
+> content revisions. See [`INFORME-RECURSOS-Y-VENTANA.md`](INFORME-RECURSOS-Y-VENTANA.md)
+> for migration, measurements, the experimental GPU-window example, and test limits.
+> Optional GPU mipmaps, tradeoffs, and measured limits: [`INFORME-MIPMAPS.md`](INFORME-MIPMAPS.md).
+> CPU-first legacy profile and performance results: [`INFORME-PERFIL-LEGACY.md`](INFORME-PERFIL-LEGACY.md).
+
+---
+
+## Features
+
+| Area | What's implemented |
+|------|--------------------|
+| **Math** | `Vec2/3/4`, `Mat4` (with Gauss–Jordan inverse), unit quaternions |
+| **Pipeline** | Model → View → Projection, frustum clipping (Sutherland–Hodgman, all 6 planes), perspective divide, viewport transform |
+| **Rasterization** | Edge-function coverage, **perspective-correct** attribute interpolation, incremental edge stepping, Z-buffer, multi-core band parallelism |
+| **Texturing** | Nearest & bilinear sampling, repeat wrapping, procedural generators (checker, gradient, solid) + PNG/JPEG loading |
+| **Lighting** | Ambient + directional + point lights, **Blinn-Phong** shading |
+| **Shading modes** | `Flat`, `Gouraud`, and `Phong` (per-fragment) |
+| **Assets** | Built-in procedural meshes (cube, sphere, plane, torus) and a Wavefront **OBJ** importer |
+| **Output** | Renders to an in-memory framebuffer and saves PNGs |
+
+---
+
+## ECS migration note
+
+Entity lifecycle is now managed only through `World`. `World::entities` is
+private: use `world.spawn_empty()` to create an empty entity,
+`world.despawn(entity)` to remove it and `world.entities()` to iterate.
+Use `world.is_alive(entity)` to check a generational handle. This is a breaking
+change to the pre-1.0 API. `Arena::alloc_bytes` now accepts only nonzero
+power-of-two alignment values and can consume padding to align the address.
+
+## Build & run
+
+```bash
+cd nova3d
+
+# Run the built-in showcase scene (writes render.png)
+cargo run --release
+
+# GPU backend (wgpu 22, requires the `gpu` feature) — see GPU_TESTING.md
+cargo run --release --features gpu --example gpu_demo
+
+# CPU window (interactive scene)
+cargo run --release --example window_demo
+
+# Real audio output (cpal, requires the `audio` feature)
+cargo run --release --features audio --example audio_demo
+
+# GPU shader validation without a GPU
+cargo run --example wgsl_check
+
+# Custom resolution / output path
+cargo run --release -- --size 1280x720 --out scene.png
+
+# Render a 36-frame orbiting turntable into frames/
+cargo run --release -- --frames 36
+
+# Render your own model
+cargo run --release -- path/to/model.obj --frames 24
+```
+
+> The default image formats are PNG and JPEG. Enable `image-formats` to restore the additional formats provided by the `image` crate.
+> The archive does not include the earlier `gpu_window`, `procgen_demo`, or `horror_playground` examples.
+
+> Use `--release`. The software rasterizer needs all the optimization the
+> compiler can give it; a debug build is many times slower.
+
+---
+
+## Use it as a library
+
+```rust
+use nova3d::*;
+use nova3d::math::Vec3;
+use nova3d::primitives;
+
+fn main() {
+    let aspect = 1024.0 / 640.0;
+    let camera = Camera::orbital(Vec3::ZERO, 5.0, 0.6, 0.4, 60.0_f32.to_radians(), aspect);
+
+    let mut scene = Scene::new();
+    scene.background = Color::rgb(0.1, 0.1, 0.12);
+    scene.add_object(
+        Object::new(primitives::sphere(1.5, 48, 32), Material::shiny(Color::RED, 64.0))
+            .with_transform(&Transform::at(Vec3::new(0.0, 1.5, 0.0))),
+    );
+    scene.add_light(Light::ambient(Color::WHITE, 0.3));
+    scene.add_light(Light::directional(Vec3::new(0.0, -1.0, -0.3), Color::WHITE, 1.0));
+
+    let renderer = Renderer::new(1024, 640);
+    let frame = renderer.render(&scene, &camera);
+    frame.save_png("ball.png").unwrap();
+}
+```
+
+---
+
+## How it works
+
+### Pipeline
+
+```
+ for each object / triangle
+   world_pos  = Model · pos          normal = transpose(inverse(Model)) · n
+   clip_pos   = (Projection · View) · world_pos
+   polygon    = clip_triangle(clip_pos, all 6 frustum planes)   <-- CPU clipping
+   for each resulting triangle: perspective divide -> screen space
+ for each screen-space triangle (parallel, per horizontal band)
+   edge functions + barycentric -> coverage
+   perspective-correct interp of uv / normal / world_pos
+   Z-test  ->  fragment shader (Blinn-Phong)  ->  color buffer
+```
+
+### Why bands?
+
+The framebuffer is sliced into horizontal bands (default 32 px tall). Each band
+is handed to exactly one `rayon` task, so threads never contend on the same
+pixels and no locking is needed. The vertex/clip setup runs once, serially, then
+the (expensive) per-pixel work is distributed.
+
+### Perspective correctness
+
+Because attributes don't interpolate linearly after projection, Nova divides by
+`w` at each vertex, interpolates `attribute/w` and `1/w` in screen space, then
+divides back. Depth (NDC z) *is* linear in screen space, so it is interpolated
+directly.
+
+---
+
+## Performance notes
+
+* All hot code is plain `f32`; the inner raster loop uses **incremental** edge
+  functions (one add per pixel per edge).
+* Set `Renderer::band_height` larger to reduce per-band overhead, smaller for
+  better load balancing. 32 is a good default.
+* Enable `Renderer::cull_backfaces = true` for closed meshes with consistent
+  winding (CCW front faces) to roughly halve the rasterized triangles.
+* `panic = "abort"` and `lto = "thin"` are set in the release profile.
+
+---
+
+## Project layout
+
+```
+nova3d/
+├── Cargo.toml
+└── src/
+    ├── lib.rs            # public API
+    ├── main.rs           # demo binary + CLI
+    ├── math/             # vec, mat4, quat
+    ├── color.rs          # linear RGBA color
+    ├── texture.rs        # sampling + procedural textures + image loading
+    ├── mesh.rs           # vertex/index mesh container
+    ├── obj.rs            # Wavefront OBJ importer
+    ├── primitives.rs     # cube / sphere / plane / torus
+    ├── material.rs       # materials + shade modes
+    ├── light.rs          # ambient / directional / point lights
+    ├── camera.rs         # perspective camera (incl. orbital helper)
+    ├── clip.rs           # frustum clipping in clip space
+    ├── rasterizer.rs     # triangle rasterization + Z-buffer
+    ├── shader.rs         # Blinn-Phong fragment lighting
+    ├── framebuffer.rs    # color + depth target, PNG export
+    ├── scene.rs          # objects, lights, transforms
+    └── renderer.rs       # orchestrates the whole pipeline
+```
+
+## Testing
+
+Nova 3D is guarded by five layers: **unit**, **property** (`proptest`),
+**integration/stress**, **performance budgets**, and **visual regression +
+determinism** (golden FNV hash of the showcase frame). See
+[`TESTING.md`](TESTING.md) for the full strategy.
+
+```bash
+cargo test --release                 # ~40 tests, a few seconds
+cargo test --release -- --ignored    # heavy stress / benchmarks
+```
+
+CI (`.github/workflows/ci.yml`) runs fmt + clippy (`-D warnings`) + all tests on
+every push/PR.
+
+## Headless observability (no display needed)
+
+You can **see what the engine renders from the terminal**, which is how we
+verify it is built correctly in CI/SSH/headless:
+
+```bash
+cargo run --release -- --ascii --size 200x120   # ASCII preview + frame report
+```
+
+- `FrameReport` — coverage, content bbox, depth range, color variety.
+- `ascii_art()` — frame → text preview (` .:-=+*#%@`).
+- `world_summary()` — ECS population (entities / component types / totals).
+- `Profile` — per-stage timings, headless (M8-115).
+
+Programmatic: `nova3d::diagnostics::{analyze, ascii_art, world_summary, Profile}`.
+
+## Possible next steps
+
+* Perspective-correct mipmapping / texture atlas support
+* Shadow mapping (a second depth pass) or soft shadows
+* Normal & roughness/metallic maps (move toward PBR)
+* SIMD (wide `f32x8`) triangle setup and a tiled rasterizer
+* Scene/transform hierarchy and frustum culling per object
+* A WASM + `<canvas>` viewer for in-browser playback

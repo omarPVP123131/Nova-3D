@@ -1,0 +1,15 @@
+# Build products and local output
+/target/
+/retro-output/
+/retro-cpu-gpu/
+/muestras-cpu-gpu/
+/comparativa-cpu-gpu.png
+
+# Defense in depth; always inspect staged changes and archives manually.
+key.txt
+key-juego.txt
+id_ed25519
+id_rsa
+*.pem
+.env
+.env.*

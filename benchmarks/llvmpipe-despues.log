@@ -1,0 +1,13 @@
+=== new ===
+test measure ... case=cloned adapter=llvmpipe (LLVM 19.1.7, 256 bits) | Vulkan | Cpu first_ms=9.229 median_ms=0.710 p90_ms=0.874 cached_bindings=1 draws=1
+max_rss_kib=98768
+test measure ... case=cloned adapter=llvmpipe (LLVM 19.1.7, 256 bits) | Vulkan | Cpu first_ms=8.769 median_ms=0.695 p90_ms=0.998 cached_bindings=1 draws=1
+max_rss_kib=98764
+test measure ... case=cloned adapter=llvmpipe (LLVM 19.1.7, 256 bits) | Vulkan | Cpu first_ms=8.567 median_ms=0.634 p90_ms=0.812 cached_bindings=1 draws=1
+max_rss_kib=98676
+test measure ... case=distinct adapter=llvmpipe (LLVM 19.1.7, 256 bits) | Vulkan | Cpu first_ms=29.662 median_ms=1.000 p90_ms=1.274 cached_bindings=16 draws=16
+max_rss_kib=146788
+test measure ... case=distinct adapter=llvmpipe (LLVM 19.1.7, 256 bits) | Vulkan | Cpu first_ms=28.966 median_ms=0.997 p90_ms=1.358 cached_bindings=16 draws=16
+max_rss_kib=146884
+test measure ... case=distinct adapter=llvmpipe (LLVM 19.1.7, 256 bits) | Vulkan | Cpu first_ms=29.096 median_ms=1.008 p90_ms=1.389 cached_bindings=16 draws=16
+max_rss_kib=146936
