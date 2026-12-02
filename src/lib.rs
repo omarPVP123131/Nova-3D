@@ -65,6 +65,7 @@ pub mod errors;
 pub mod events;
 pub mod final_systems;
 pub mod framebuffer;
+pub mod fog;
 pub mod framegraph;
 pub mod fx_script;
 pub mod game;

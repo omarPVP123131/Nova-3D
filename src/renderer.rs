@@ -57,7 +57,15 @@ impl SoftwareBackend {
     /// For MSAA, the existing CPU snap grid is in supersampled pixels.
     pub fn render_scene_with_retro(&self, scene: &Scene, camera: &Camera, settings: crate::retro_style::RetroSettings) -> Framebuffer {
         let settings = settings.normalized();
-        let mut frame = self.render_scene_with_snap_impl(scene, camera, settings.vertex_snap, true);
+        let mut frame = self.render_scene_with_snap_impl(scene, camera, settings.vertex_snap, true, crate::fog::FogSettings::default());
+        crate::retro_style::apply_color_settings(&mut frame, settings);
+        frame
+    }
+    /// Shared fog and retro effects. Fog is applied per sample before CPU MSAA
+    /// resolve and before retro color quantization; GPU currently uses 1 sample.
+    pub fn render_scene_with_effects(&self, scene: &Scene, camera: &Camera, settings: crate::retro_style::RetroSettings, fog: crate::fog::FogSettings) -> Framebuffer {
+        let settings = settings.normalized();
+        let mut frame = self.render_scene_with_snap_impl(scene, camera, settings.vertex_snap, true, fog);
         crate::retro_style::apply_color_settings(&mut frame, settings);
         frame
     }
@@ -65,11 +73,11 @@ impl SoftwareBackend {
     /// Values outside 0.01–64 pixels (or non-finite) disable snapping. This is an artistic effect,
     /// not accurate PS1 emulation; it may create visible seams and jitter.
     pub fn render_scene_with_vertex_snap(&self, scene: &Scene, camera: &Camera, snap: f32) -> Framebuffer {
-        self.render_scene_with_snap_impl(scene, camera, snap, false)
+        self.render_scene_with_snap_impl(scene, camera, snap, false, crate::fog::FogSettings::default())
     }
     // The shared settings API snaps before clipping to match the GPU vertex
     // stage. The old public method keeps its original after-clipping behavior.
-    fn render_scene_with_snap_impl(&self, scene: &Scene, camera: &Camera, snap: f32, before_clip: bool) -> Framebuffer {
+    fn render_scene_with_snap_impl(&self, scene: &Scene, camera: &Camera, snap: f32, before_clip: bool, fog: crate::fog::FogSettings) -> Framebuffer {
         let snap = if snap.is_finite() && (0.01..=64.0).contains(&snap) { snap } else { 0.0 };
         let scale = self.msaa.max(1);
         let iw = self.width * scale;
@@ -256,6 +264,7 @@ impl SoftwareBackend {
                 );
             });
 
+        crate::fog::apply_fog(&mut fb, camera, fog);
         if scale <= 1 {
             return fb;
         }
