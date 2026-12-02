@@ -1,5 +1,7 @@
 # Nova 3D — mipmaps opcionales
 
+> Informe histórico de la etapa GPU. La selección automática en CPU se añadió después: véase `INFORME-MIPMAPS-CPU-GPU.md` para el estado actual.
+
 Esta etapa parte de `Nova3D-recursos-ventana.zip`, conserva sus correcciones y mantiene el juego en pausa. No se añadieron dependencias ni cambiaron `Cargo.toml` o `Cargo.lock`.
 
 ## Qué cambia

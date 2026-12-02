@@ -6,13 +6,20 @@ use crate::color::Color;
 use crate::math::Vec2;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 /// Texture minification/magnification filter.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FilterMode {
     Nearest,
     Bilinear,
+}
+
+/// Opt-in mipmap selection for textured rendering; defaults to off.
+/// Apply the same value to each backend used by the application.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TextureSettings {
+    pub mipmaps: bool,
 }
 
 // Globally unique content-version tokens. Never wrap or reuse a token.
@@ -43,6 +50,9 @@ pub struct Texture {
     height: u32,
     data: Arc<Vec<[u8; 4]>>,
     revision: u64,
+    // Shared by unmodified clones. Mutation forks pixels and invalidates only
+    // that clone's mip chain; dropped when the last reference is dropped.
+    mip_cache: Arc<OnceLock<Vec<Texture>>>,
 }
 
 impl Texture {
@@ -56,6 +66,7 @@ impl Texture {
             height,
             data: Arc::new(data),
             revision: next_texture_revision(),
+            mip_cache: Arc::new(OnceLock::new()),
         }
     }
 
@@ -79,6 +90,7 @@ impl Texture {
     /// The returned slice cannot change the length or dimensions.
     pub fn pixels_mut(&mut self) -> &mut [[u8; 4]] {
         self.revision = next_texture_revision();
+        self.mip_cache = Arc::new(OnceLock::new());
         Arc::make_mut(&mut self.data).as_mut_slice()
     }
 
@@ -195,6 +207,41 @@ impl Texture {
             return Color::new(0.0, 0.0, 0.0, 0.0);
         }
         self.sample(wu, wv, filter)
+    }
+
+    /// Lazily cached lower levels shared by unmodified texture clones.
+    /// A `pixels_mut` call invalidates this texture's chain. The cache is
+    /// thread-safe and its memory is released with the last owning texture.
+    pub fn cached_mipmaps(&self) -> &[Texture] {
+        self.mip_cache.get_or_init(|| self.generate_mipmaps())
+    }
+
+    /// Sample precomputed levels at a finite lod. Nearest selects the closest
+    /// level; bilinear blends adjacent levels, matching the GPU sampler modes.
+    pub(crate) fn sample_mip(
+        &self,
+        levels: &[Texture],
+        u: f32,
+        v: f32,
+        filter: FilterMode,
+        lod: f32,
+    ) -> Color {
+        let lod = if lod.is_finite() {
+            lod.clamp(0.0, levels.len() as f32)
+        } else {
+            0.0
+        };
+        let get = |level: usize| if level == 0 { self } else { &levels[level - 1] };
+        match filter {
+            FilterMode::Nearest => get((lod + 0.5).floor() as usize).sample(u, v, filter),
+            FilterMode::Bilinear => {
+                let a = lod.floor() as usize;
+                let b = (a + 1).min(levels.len());
+                get(a)
+                    .sample(u, v, filter)
+                    .lerp(get(b).sample(u, v, filter), lod - a as f32)
+            }
+        }
     }
 
     /// Generate all lower levels down to 1×1 using area-weighted box filtering.
@@ -327,5 +374,39 @@ impl UvTransform {
         let xr = x * c - y * s;
         let yr = x * s + y * c;
         (xr + 0.5 + self.offset.x, yr + 0.5 + self.offset.y)
+    }
+}
+
+#[cfg(test)]
+mod mip_selection_tests {
+    use super::*;
+    #[test]
+    fn selects_and_blends_levels_and_clamps_lod() {
+        let t = Texture::solid(Color::BLACK, 4, 4);
+        let levels = vec![
+            Texture::solid(Color::WHITE, 2, 2),
+            Texture::solid(Color::RED, 1, 1),
+        ];
+        let at = |mode, lod| t.sample_mip(&levels, 0.37, 0.39, mode, lod);
+        assert_eq!(
+            at(FilterMode::Nearest, -2.0).to_rgba_bytes(),
+            [0, 0, 0, 255]
+        );
+        assert_eq!(
+            at(FilterMode::Nearest, 0.6).to_rgba_bytes(),
+            [255, 255, 255, 255]
+        );
+        assert_eq!(
+            at(FilterMode::Nearest, 20.0).to_rgba_bytes(),
+            [255, 0, 0, 255]
+        );
+        assert_eq!(
+            at(FilterMode::Bilinear, 0.5).to_rgba_bytes(),
+            [128, 128, 128, 255]
+        );
+        assert_eq!(
+            at(FilterMode::Bilinear, f32::NAN).to_rgba_bytes(),
+            [0, 0, 0, 255]
+        );
     }
 }

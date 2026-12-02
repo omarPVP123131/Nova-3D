@@ -13,7 +13,7 @@ It is structured as a small game-engine-style library plus a demo binary.
 > **Texture API change:** textures now use shared copy-on-write pixels and
 > content revisions. See [`INFORME-RECURSOS-Y-VENTANA.md`](INFORME-RECURSOS-Y-VENTANA.md)
 > for migration, measurements, the experimental GPU-window example, and test limits.
-> Optional GPU mipmaps, tradeoffs, and measured limits: [`INFORME-MIPMAPS.md`](INFORME-MIPMAPS.md).
+> Optional GPU mipmaps, tradeoffs, and measured limits: [`INFORME-MIPMAPS-CPU-GPU.md`](INFORME-MIPMAPS.md).
 > CPU-first legacy profile and performance results: [`INFORME-PERFIL-LEGACY.md`](INFORME-PERFIL-LEGACY.md).
 
 ---
@@ -216,3 +216,37 @@ Programmatic: `nova3d::diagnostics::{analyze, ascii_art, world_summary, Profile}
 * SIMD (wide `f32x8`) triangle setup and a tiled rasterizer
 * Scene/transform hierarchy and frustum culling per object
 * A WASM + `<canvas>` viewer for in-browser playback
+
+### Mipmaps opcionales (CPU / GPU)
+
+Los mipmaps están **desactivados por defecto**, sin cambios a los renderizados
+anteriores. Reducen el aliasing en texturas minificadas, a costa de memoria,
+tiempo de preparación y posible pérdida de detalle pixelado. Seleccione el
+mismo ajuste en cada backend y el filtro en cada material:
+
+```rust
+use nova3d::texture::{FilterMode, TextureSettings};
+use nova3d::{fog::FogSettings, retro_style::RetroSettings};
+
+// material.filter = FilterMode::Nearest; // o FilterMode::Bilinear
+let texturas = TextureSettings { mipmaps: true };
+let imagen_cpu = cpu.render_scene_with_texture_settings(
+    &escena, &camara, RetroSettings::default(), FogSettings::default(), texturas,
+);
+// Con la feature `gpu` y un GpuBackend ya construido:
+// gpu.set_texture_settings(texturas);
+// let imagen_gpu = gpu.render_with_effects(&escena, &camara,
+//     RetroSettings::default(), FogSettings::default());
+```
+
+`Nearest` elige el nivel más cercano y conserva muestreo pixelado; `Bilinear`
+interpola texels y mezcla niveles contiguos. CPU aproxima derivadas en cuadros
+2×2 de UV con perspectiva; la GPU emplea derivadas implícitas, por lo que no se
+promete igualdad exacta. CPU con MSAA calcula LOD a resolución supersampleada;
+la GPU actual no tiene esa misma ruta MSAA. Los niveles se generan al primer uso,
+se comparten entre clones sin modificar y se invalidan al llamar `pixels_mut`.
+En GPU cambiar el ajuste invalida su caché de texturas, causando nueva carga.
+Usa memoria adicional (aproximadamente un tercio del nivel base en una textura
+cuadrada grande; más con dimensiones especiales) y las medias son de bytes RGBA
+sin conversión sRGB ni alpha premultiplicado. Texturas transparentes pueden
+mostrar bordes no deseados. Véase `INFORME-MIPMAPS-CPU-GPU.md` para pruebas y límites.

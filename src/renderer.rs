@@ -7,7 +7,7 @@ use crate::color::Color;
 use crate::framebuffer::Framebuffer;
 use crate::material::{Material, ShadeMode};
 use crate::math::Vec4;
-use crate::rasterizer::{project, rasterize_band, SetupTri, ShadowCtx};
+use crate::rasterizer::{project, rasterize_band_with_mips, SetupTri, ShadowCtx};
 use crate::scene::Scene;
 use crate::shader::shade_lighting;
 use rayon::prelude::*;
@@ -57,7 +57,7 @@ impl SoftwareBackend {
     /// For MSAA, the existing CPU snap grid is in supersampled pixels.
     pub fn render_scene_with_retro(&self, scene: &Scene, camera: &Camera, settings: crate::retro_style::RetroSettings) -> Framebuffer {
         let settings = settings.normalized();
-        let mut frame = self.render_scene_with_snap_impl(scene, camera, settings.vertex_snap, true, crate::fog::FogSettings::default());
+        let mut frame = self.render_scene_with_snap_impl(scene, camera, settings.vertex_snap, true, crate::fog::FogSettings::default(), false);
         crate::retro_style::apply_color_settings(&mut frame, settings);
         frame
     }
@@ -65,7 +65,30 @@ impl SoftwareBackend {
     /// resolve and before retro color quantization; GPU currently uses 1 sample.
     pub fn render_scene_with_effects(&self, scene: &Scene, camera: &Camera, settings: crate::retro_style::RetroSettings, fog: crate::fog::FogSettings) -> Framebuffer {
         let settings = settings.normalized();
-        let mut frame = self.render_scene_with_snap_impl(scene, camera, settings.vertex_snap, true, fog);
+        let mut frame = self.render_scene_with_snap_impl(scene, camera, settings.vertex_snap, true, fog, false);
+        crate::retro_style::apply_color_settings(&mut frame, settings);
+        frame
+    }
+    /// Render shared effects with explicit texture settings. Mipmaps are opt-in;
+    /// the default path and all existing render APIs continue to use level zero.
+    /// With MSAA, LOD is evaluated at the supersampled internal resolution.
+    pub fn render_scene_with_texture_settings(
+        &self,
+        scene: &Scene,
+        camera: &Camera,
+        settings: crate::retro_style::RetroSettings,
+        fog: crate::fog::FogSettings,
+        textures: crate::texture::TextureSettings,
+    ) -> Framebuffer {
+        let settings = settings.normalized();
+        let mut frame = self.render_scene_with_snap_impl(
+            scene,
+            camera,
+            settings.vertex_snap,
+            true,
+            fog,
+            textures.mipmaps,
+        );
         crate::retro_style::apply_color_settings(&mut frame, settings);
         frame
     }
@@ -73,11 +96,11 @@ impl SoftwareBackend {
     /// Values outside 0.01–64 pixels (or non-finite) disable snapping. This is an artistic effect,
     /// not accurate PS1 emulation; it may create visible seams and jitter.
     pub fn render_scene_with_vertex_snap(&self, scene: &Scene, camera: &Camera, snap: f32) -> Framebuffer {
-        self.render_scene_with_snap_impl(scene, camera, snap, false, crate::fog::FogSettings::default())
+        self.render_scene_with_snap_impl(scene, camera, snap, false, crate::fog::FogSettings::default(), false)
     }
     // The shared settings API snaps before clipping to match the GPU vertex
     // stage. The old public method keeps its original after-clipping behavior.
-    fn render_scene_with_snap_impl(&self, scene: &Scene, camera: &Camera, snap: f32, before_clip: bool, fog: crate::fog::FogSettings) -> Framebuffer {
+    fn render_scene_with_snap_impl(&self, scene: &Scene, camera: &Camera, snap: f32, before_clip: bool, fog: crate::fog::FogSettings, mipmaps: bool) -> Framebuffer {
         let snap = if snap.is_finite() && (0.01..=64.0).contains(&snap) { snap } else { 0.0 };
         let scale = self.msaa.max(1);
         let iw = self.width * scale;
@@ -242,6 +265,16 @@ impl SoftwareBackend {
             _ => None,
         };
 
+        let mip_chains: Vec<Option<&[crate::texture::Texture]>> =
+            if mipmaps && self.mode == RenderMode::Shaded {
+                materials
+                    .iter()
+                    .map(|m| m.diffuse_texture.as_ref().map(|t| t.cached_mipmaps()))
+                    .collect()
+            } else {
+                Vec::new()
+            };
+
         let chunk = (iw * self.band_height) as usize;
         let mode = self.mode;
         let sc_ref = sc.as_ref();
@@ -250,7 +283,7 @@ impl SoftwareBackend {
             .enumerate()
             .for_each(|(band_index, band)| {
                 let y0 = band_index as u32 * self.band_height;
-                rasterize_band(
+                rasterize_band_with_mips(
                     band,
                     y0,
                     iw,
@@ -261,6 +294,7 @@ impl SoftwareBackend {
                     self.cull_backfaces,
                     mode,
                     sc_ref,
+                    &mip_chains,
                 );
             });
 

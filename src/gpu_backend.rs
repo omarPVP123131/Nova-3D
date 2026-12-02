@@ -752,7 +752,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             height: tex.height(),
             depth_or_array_layers: 1,
         };
-        let levels = if mipmaps { tex.generate_mipmaps() } else { Vec::new() };
+        let levels = if mipmaps { tex.cached_mipmaps() } else { &[] };
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("Diffuse Texture"),
             size,
@@ -1817,6 +1817,11 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                 cache.views.clear();
                 cache.bindings.clear();
             }
+        }
+
+        /// Apply the same texture configuration accepted by the CPU effects API.
+        pub fn set_texture_settings(&self, settings: crate::texture::TextureSettings) {
+            self.set_mipmaps_enabled(settings.mipmaps);
         }
 
         pub fn mipmaps_enabled(&self) -> bool {
