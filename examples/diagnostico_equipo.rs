@@ -430,7 +430,7 @@ mod app {
                     times.sort_by(f64::total_cmp);
                     let median = (times[SAMPLES / 2 - 1] + times[SAMPLES / 2]) / 2.;
                     let p90 = times[(SAMPLES * 9).div_ceil(10) - 1];
-                    report.push_str(&format!("efecto={label} rep={} lado={side} mediana_ms={median:.3} p90_ms={p90:.3} mapas_renderizados={rendered} mapas_reutilizados={reused} muestras_ms={times:?}\n",rep+1));
+                    report.push_str(&format!("efecto={label} rep={} lado={side} mediana_ms={median:.3} p90_ms={p90:.3} mapas_renderizados={rendered} mapas_reutilizados={reused} {} muestras_ms={times:?}\n",rep+1, fps_fields(&times)));
                     if side == "A" {
                         all_a.push(median)
                     } else {
@@ -510,7 +510,7 @@ mod app {
                     times.sort_by(f64::total_cmp);
                     let median = (times[SAMPLES / 2 - 1] + times[SAMPLES / 2]) / 2.;
                     let p90 = times[(SAMPLES * 9).div_ceil(10) - 1];
-                    report.push_str(&format!("sombra={label} rep={} lado={side} mediana_ms={median:.3} p90_ms={p90:.3} mapas_renderizados={rendered} mapas_reutilizados={reused} muestras_ms={times:?}\n",rep+1));
+                    report.push_str(&format!("sombra={label} rep={} lado={side} mediana_ms={median:.3} p90_ms={p90:.3} mapas_renderizados={rendered} mapas_reutilizados={reused} {} muestras_ms={times:?}\n",rep+1, fps_fields(&times)));
                     if side == "A" {
                         a_medians.push(median);
                     } else {
@@ -568,6 +568,129 @@ mod app {
             zip.write_all(data).map_err(|e| e.to_string())?;
         }
         zip.finish().map_err(|e| e.to_string())?;
+        Ok(())
+    }
+    // Rates here cover only the timed Engine::render calls. GPU readback is
+    // synchronous; display presentation, window pacing and gameplay are absent.
+    fn fps_fields(times: &[f64]) -> String {
+        match nova3d::diagnostics::FrameRateStats::from_frame_times_ms(times) {
+            Some(s) => format!(
+                "fps_render_avg={:.3} fps_render_min={:.3} fps_render_max={:.3} fps_muestras={}",
+                s.avg_fps, s.min_fps, s.max_fps, s.frames
+            ),
+            None => "fps_render=no_disponible".into(),
+        }
+    }
+    fn rss_kib() -> Option<u64> {
+        let text = std::fs::read_to_string("/proc/self/status").ok()?;
+        text.lines()
+            .find(|s| s.starts_with("VmRSS:"))?
+            .split_whitespace()
+            .nth(1)?
+            .parse()
+            .ok()
+    }
+    fn dynamic_probe(
+        engine: &mut Engine,
+        gpu: bool,
+        tx: &Sender<Msg>,
+        report: &mut String,
+    ) -> Result<(), String> {
+        let name = if gpu { "GPU" } else { "CPU" };
+        send(tx, format!("Probando {name}: luz, objeto y carga/descarga"));
+        let samples_per_phase = if std::env::args().any(|a| a == "--estres") {
+            400usize
+        } else {
+            40usize
+        };
+        report.push_str(&format!(
+            "\n--- SECUENCIA DINAMICA: {} renders, {} por fase ---\n",
+            samples_per_phase * 3,
+            samples_per_phase
+        ));
+        let settings = Settings {
+            gpu,
+            cache: true,
+            ..Settings::default()
+        };
+        let base = engine.scene.objects[13].transform.m[3];
+        let initial_count = engine.scene.objects.len();
+        let mut added = engine.scene.objects[11].clone();
+        added.transform.m[3] += 1.0;
+        let mut present = false;
+        for _ in 0..3 {
+            std::hint::black_box(engine.render(settings, 0.0)?);
+        }
+        let rss_start = rss_kib();
+        let mut times: [Vec<f64>; 3] = Default::default();
+        let mut stats = [(0usize, 0usize); 3];
+        for i in 0..(samples_per_phase * 3) {
+            let phase_index = i / samples_per_phase;
+            let local = i % samples_per_phase;
+            let position = local as f32 / samples_per_phase as f32;
+            let phase = if phase_index == 0 {
+                position * 1.6
+            } else {
+                0.0
+            };
+            engine.scene.objects[13].transform.m[3] = base
+                + if phase_index == 1 {
+                    position * 0.48
+                } else {
+                    0.0
+                };
+            if phase_index == 2 {
+                let want_present = local % 20 < 10;
+                if want_present && !present {
+                    engine.scene.objects.push(added.clone());
+                    present = true;
+                } else if !want_present && present {
+                    engine.scene.objects.pop();
+                    present = false;
+                }
+            }
+            let start = Instant::now();
+            let (cached, rendered, reused) = engine.render(settings, phase)?;
+            times[phase_index].push(start.elapsed().as_secs_f64() * 1000.0);
+            stats[phase_index].0 += rendered;
+            stats[phase_index].1 += reused;
+            // Correctness checkpoints are excluded from timing, including forced regeneration.
+            if (phase_index < 2 && local == 5)
+                || (phase_index == 2 && [5usize, 15, samples_per_phase - 5].contains(&local))
+            {
+                let forced = engine
+                    .render(
+                        Settings {
+                            cache: false,
+                            ..settings
+                        },
+                        phase,
+                    )?
+                    .0;
+                let (mean, max, different) = compare(&cached, &forced);
+                report.push_str(&format!("dinamico_control={i} objetos={} cache_vs_forzada_media={mean:.4}/255 maximo={max}/255 pixeles_distintos={different}\n", engine.scene.objects.len()));
+            }
+            std::hint::black_box(cached);
+            if (i + 1) % 100 == 0 || (i + 1) % samples_per_phase == 0 {
+                report.push_str(&format!(
+                    "dinamico_rss_cuadro={} rss_kib={:?}\n",
+                    i + 1,
+                    rss_kib()
+                ));
+            }
+        }
+        if present {
+            engine.scene.objects.pop();
+        }
+        engine.scene.objects[13].transform.m[3] = base;
+        debug_assert_eq!(engine.scene.objects.len(), initial_count);
+        for (i, label) in ["luz-movil", "objeto-movil", "carga-descarga"]
+            .iter()
+            .enumerate()
+        {
+            report.push_str(&format!("dinamico={label} {} mapas_renderizados={} mapas_reutilizados={} muestras_ms={:?}\n", fps_fields(&times[i]), stats[i].0, stats[i].1, times[i]));
+        }
+        report.push_str(&format!("rss_proceso_dinamico_inicio_kib={rss_start:?} fin_kib={:?} (Linux, no VRAM; no prueba de fugas)\n", rss_kib()));
         Ok(())
     }
     fn compare(a: &Framebuffer, b: &Framebuffer) -> (f64, u8, usize) {
@@ -733,21 +856,23 @@ mod app {
                 times.sort_by(f64::total_cmp);
                 let median = (times[SAMPLES / 2 - 1] + times[SAMPLES / 2]) / 2.;
                 let p90 = times[(SAMPLES * 9).div_ceil(10) - 1];
-                report.push_str(&format!("caso={case} cache={cache} mediana_ms={median:.3} p90_ms={p90:.3} mapas_renderizados={rendered} mapas_reutilizados={reused} muestras_ms={times:?}\n"));
+                report.push_str(&format!("caso={case} cache={cache} mediana_ms={median:.3} p90_ms={p90:.3} mapas_renderizados={rendered} mapas_reutilizados={reused} {} muestras_ms={times:?}\n", fps_fields(&times)));
             }
         }
         effect_bench(engine, gpu, tx, report)?;
         shadow_bench(engine, gpu, tx, report, images)?;
+        dynamic_probe(engine, gpu, tx, report)?;
         Ok(())
     }
     fn worker(tx: Sender<Msg>, rx: mpsc::Receiver<char>, headless: bool) -> Result<(), String> {
         let mut report = format!(
-            "NOVA 3D - INFORME DE DIAGNOSTICO v3\nVersion motor: {} (base b20c540, diagnostico v3)\n{}",
+            "NOVA 3D - INFORME DE DIAGNOSTICO v4\nVersion motor: {} (base 71ccc98, diagnostico v4)\n{}",
             env!("CARGO_PKG_VERSION"),
             fingerprint()
         );
         report.push_str("Comparacion adicional de sombras: A dos mapas 192 PCF3; B dos mapas 192 PCF1, dos mapas 96 PCF3, o una sombra 128 PCF1. Niebla y filtro apagados, cache activa. No se selecciona perfil automaticamente. 4 pares por variante.\n");
         report.push_str("Escena sintetica con camara fija, 384x288, dos mapas 192x192 PCF3 y mipmaps bilineales. 3 calentamientos y 12 muestras por bloque. Tiempo incluye actualizar sombras, renderizar y en GPU lectura de vuelta; no mide presentacion en pantalla ni FPS real. Escenarios movilidad con orden fijo; efectos aislados en 4 pares AB BA AB BA, camara y luces fijas: A sin efecto y B con efecto, salvo cache A forzada y B cache. Las otras opciones se desactivan (mipmaps siempre activos; para cache las sombras estan activas). Repeticiones dentro de una ejecucion, sujetas a ruido. No se prueba ventana GPU nativa, VRAM ni todos los adaptadores. No se recopilan archivos personales, nombres de usuario ni claves.\n");
+        report.push_str("FPS de render equivalente: promedio = cuadros / suma de tiempos de render, minimo = 1000 / cuadro mas lento en ms, maximo = 1000 / cuadro mas rapido; extremos individuales son sensibles al ruido. Incluyen sombras y lectura GPU cuando corresponda, no incluyen presentacion, vsync, espera de ventana ni gameplay; no son FPS reales en pantalla. La secuencia dinamica incluye movimiento de luz/objeto y cargas/descargas por fases; las comprobaciones forzadas no se cronometran.\n");
         let mut images = Vec::new();
         let mut e = Engine::cpu();
         let cpu_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -829,12 +954,16 @@ mod app {
             }
             phase += previous.elapsed().as_secs_f32() * 0.35;
             previous = Instant::now();
+            let frame_start = Instant::now();
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 e.render(settings, phase)
             }));
+            let render_ms = frame_start.elapsed().as_secs_f64() * 1000.0;
+            let render_fps = nova3d::diagnostics::FrameRateStats::from_frame_times_ms(&[render_ms]);
             match result {
                 Ok(Ok((f, _, _))) => {
-                    let t=format!("LISTO - {} | N niebla {} | S sombras {} | C cache {} | F filtro {} | L ligero {} | B cambia CPU/GPU | ESC salir",if settings.gpu{"GPU"}else{"CPU"},settings.fog,settings.shadows,settings.cache,settings.filter,settings.shadow_variant == 3);
+                    let fps = render_fps.map(|s| format!("{:.1}", s.avg_fps)).unwrap_or_else(|| "N/D".into());
+                    let t=format!("LISTO - {} | FPS render aprox {} (no pantalla) | N niebla {} | S sombras {} | C cache {} | F filtro {} | L ligero {} | B cambia CPU/GPU | ESC salir",if settings.gpu{"GPU"}else{"CPU"},fps,settings.fog,settings.shadows,settings.cache,settings.filter,settings.shadow_variant == 3);
                     let _ = tx.send(Msg::Frame(pixels(&f), t));
                 }
                 _ => {
