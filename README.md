@@ -307,3 +307,9 @@ carpeta del ejecutable. La carpeta se intenta abrir al terminar. Controles
 opcionales B/N/S/C/F y Escape después de medir; no se necesitan para generar
 el informe. Consulta `INFORME-DIAGNOSTICO-EQUIPO.md` para metodología, datos
 recogidos y límites. Los ejecutables distribuidos están fuera del repositorio.
+
+
+La versión 2 del diagnóstico enumera adaptadores disponibles por API sin
+cambiar la selección, y mide niebla, sombras, filtro y caché por separado
+en cuatro parejas alternadas. Consulte `INFORME-DIAGNOSTICO-V2.md` para
+metodología y limitaciones; un adaptador enumerado no está probado por ello.

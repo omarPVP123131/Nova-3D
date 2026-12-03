@@ -1,5 +1,7 @@
 # Diagnóstico automático en equipo real
 
+> Documento histórico de la v1. Los resultados de los equipos del usuario se analizaron después; para los cambios v2 y su validación consulte `INFORME-DIAGNOSTICO-V2.md`.
+
 Ejemplo `diagnostico_equipo`, incluido en binarios independientes Windows x86-64 y Linux x86-64. Al ejecutarse, crea una ventana 768×576 con render interno 384×288 y cámara fija. Primero mide sin pedir interacción, crea `INFORME-NOVA-<segundos Unix>.zip` junto al ejecutable (no sobrescribe el archivo si ya existe), intenta abrir la carpeta/seleccionar el informe, y deja la ventana interactiva. Escape termina; B cambia CPU/GPU, N niebla, S sombras, C caché, F filtro de suelo. Los controles no alteran el informe guardado. Si la ventana no puede abrirse, intenta funcionar sin ventana e imprime la ruta en consola. Si el directorio del ejecutable no es escribible, muestra el error: moverlo a una carpeta escribible y reintentar.
 
 Informe contiene metadatos de sistema/arquitectura, cadena de procesador, hilos disponibles, RAM total, adaptador wgpu, IDs y cadenas del driver, tiempos, métricas y capturas PNG sintéticas. No envía nada por red, no recoge archivos personales ni claves; el informe es un ZIP legible y revisable. La memoria GPU, versión concreta de sistema y presentación directa de GPU no se miden. En Windows el identificador CPU puede ser genérico. `estado_gpu=correcto` significa que se completó la ruta del adaptador seleccionado, no que sea físico o que exista paridad general.
