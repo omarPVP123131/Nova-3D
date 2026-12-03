@@ -25,6 +25,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         return Err("invalid arguments".into());
     }
+    // Diagnostic ablations change the picture and are CPU-only. They measure
+    // whole-render alternatives, not additive timings for individual features.
+    let ablation = std::env::var("NOVA_CPU_ABLACION").unwrap_or_else(|_| "none".into());
+    if !["none", "no_texture", "no_mips", "no_shadow"].contains(&ablation.as_str()) {
+        return Err("invalid NOVA_CPU_ABLACION".into());
+    }
+    if ablation != "none" && mode != "cpu" {
+        return Err("NOVA_CPU_ABLACION is CPU-only".into());
+    }
     let capture = args.get(4).is_some_and(|a| a == "capture");
     let out = PathBuf::from(&args[3]);
     std::fs::create_dir_all(&out)?;
@@ -41,6 +50,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .to_matrix();
         s.objects.push(obj);
     }
+    if ablation == "no_texture" {
+        for object in &mut s.objects {
+            object.material.diffuse_texture = None;
+        }
+    }
     let first = 15 + extra - 8;
     let moving = 8;
     let base: Vec<f32> = s.objects[first..first + moving]
@@ -50,7 +64,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cpu = SoftwareBackend::new(384, 288);
     let mut cache = CpuShadowCache::new();
     let quality = TextureQuality {
-        mipmaps: true,
+        mipmaps: ablation != "no_mips",
         anisotropic_4x: false,
     };
     #[cfg(feature = "gpu")]
@@ -77,7 +91,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(not(feature = "gpu"))]
     let adapter = "CPU rasterizer";
     let mut csv = String::new();
-    writeln!(csv,"adapter={adapter} mode={mode} resolution=384x288 objects={} moving={} lights=2 moving_lights=2 shadow=two_192_pcf3 fog=on mipmaps=on warmup=8 samples={frames} render_includes_gpu_readback=true",s.objects.len(),moving)?;
+    writeln!(csv,"adapter={adapter} mode={mode} resolution=384x288 objects={} moving={} lights=2 moving_lights=2 shadow=two_192_pcf3 fog=on mipmaps={} ablation={} warmup=8 samples={frames} render_includes_gpu_readback=true",s.objects.len(),moving,quality.mipmaps,ablation)?;
     writeln!(
         csv,
         "frame,shadow_ms,render_ms,maps_rendered,maps_reused,static_builds"
@@ -145,7 +159,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 RetroSettings::default(),
                 fixture::fog(),
                 quality,
-                cache.maps(),
+                if ablation == "no_shadow" {
+                    &[]
+                } else {
+                    cache.maps()
+                },
             )?
         } else {
             #[cfg(feature = "gpu")]
