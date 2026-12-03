@@ -96,20 +96,53 @@ pub(crate) fn shadow_factor(sc: &ShadowCtx, world_pos: Vec3) -> f32 {
         return 1.0;
     }
 
-    let half = sc.pcf as i32 / 2;
-    let mut shadowed = 0i32;
-    let mut count = 0i32;
-    for dy in -half..=half {
-        for dx in -half..=half {
-            let tx = (su + dx).clamp(0, sc.width as i32 - 1) as usize;
-            let ty = (sv + dy).clamp(0, sc.height as i32 - 1) as usize;
-            let sd = sc.map[ty * sc.width as usize + tx];
-            if frag_depth > sd + sc.bias {
-                shadowed += 1;
+    // Interior taps need no per-sample clamping. Specialize the common sizes,
+    // preserving sample order, comparisons, and the final floating calculation.
+    // The generic path retains the original edge and unusual-PCF behavior.
+    #[inline]
+    fn interior<const N: usize>(sc: &ShadowCtx, su: i32, sv: i32, depth: f32) -> i32 {
+        let half = (N / 2) as i32;
+        let mut shadowed = 0;
+        let x = (su - half) as usize;
+        let y = (sv - half) as usize;
+        let w = sc.width as usize;
+        for dy in 0..N {
+            let row = (y + dy) * w + x;
+            for dx in 0..N {
+                if depth > sc.map[row + dx] + sc.bias {
+                    shadowed += 1;
+                }
             }
-            count += 1;
         }
+        shadowed
     }
+    let half = sc.pcf as i32 / 2;
+    let inside = matches!(sc.pcf, 3 | 5)
+        && su >= half
+        && sv >= half
+        && su < sc.width as i32 - half
+        && sv < sc.height as i32 - half;
+    let (shadowed, count) = match sc.pcf {
+        1 => (interior::<1>(sc, su, sv, frag_depth), 1),
+        3 if inside => (interior::<3>(sc, su, sv, frag_depth), 9),
+        5 if inside => (interior::<5>(sc, su, sv, frag_depth), 25),
+        _ => {
+            let mut shadowed = 0i32;
+            let mut count = 0i32;
+            for dy in -half..=half {
+                for dx in -half..=half {
+                    let tx = (su + dx).clamp(0, sc.width as i32 - 1) as usize;
+                    let ty = (sv + dy).clamp(0, sc.height as i32 - 1) as usize;
+                    let sd = sc.map[ty * sc.width as usize + tx];
+                    if frag_depth > sd + sc.bias {
+                        shadowed += 1;
+                    }
+                    count += 1;
+                }
+            }
+            (shadowed, count)
+        }
+    };
     let factor = shadowed as f32 / count.max(1) as f32;
     1.0 - factor * sc.darkness
 }
@@ -484,6 +517,55 @@ mod wgsl_shadow_mirror_tests {
             bias: 0.008,
             pcf: 3,
             darkness: 0.45,
+        }
+    }
+
+    #[test]
+    fn specialized_pcf_matches_reference_interior_edges_and_fallback() {
+        let mut seed = 0x12345678u32;
+        let mut next = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            seed
+        };
+        for (width, height) in [(1, 1), (2, 2), (3, 5), (16, 12), (31, 17)] {
+            let map: Vec<f32> = (0..width * height)
+                .map(|_| (next() % 1000) as f32 / 1000.)
+                .collect();
+            for pcf in [0, 1, 2, 3, 5, 7] {
+                let sc = ShadowCtx {
+                    map: &map,
+                    width,
+                    height,
+                    light_vp: Mat4::identity(),
+                    bias: 0.004,
+                    pcf,
+                    darkness: 0.83,
+                };
+                let border = [-1.00001, -1.0, -0.999999, 0., 0.999999, 1.0, 1.00001];
+                for x in border {
+                    for y in border {
+                        let p = Vec3::new(x, y, 0.1);
+                        assert_eq!(
+                            shadow_factor(&sc, p).to_bits(),
+                            shadow_factor_wgsl_mirror(&sc, p).to_bits(),
+                            "{width}x{height} pcf={pcf} p={p:?}"
+                        );
+                    }
+                }
+                for _ in 0..5000 {
+                    let x = (next() % 240000) as f32 / 100000. - 1.2;
+                    let y = (next() % 240000) as f32 / 100000. - 1.2;
+                    let z = (next() % 240000) as f32 / 100000. - 1.2;
+                    let p = Vec3::new(x, y, z);
+                    assert_eq!(
+                        shadow_factor(&sc, p).to_bits(),
+                        shadow_factor_wgsl_mirror(&sc, p).to_bits(),
+                        "{width}x{height} pcf={pcf} p={p:?}"
+                    );
+                }
+            }
         }
     }
 
