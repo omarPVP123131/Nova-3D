@@ -5,8 +5,13 @@ use nova3d::retro_style::RetroSettings;
 use nova3d::fog::FogSettings;
 use nova3d::Color;
 
-fn rendered_bytes(gpu: &GpuBackend, w: u32, h: u32, cfg: RetroSettings, fog: FogSettings) -> Vec<[u8;4]> {
-    let (scene,cam)=nova3d::showcase::showcase_scene(w as f32/h as f32);
+fn rendered_bytes(gpu: &GpuBackend, w: u32, h: u32, cfg: RetroSettings, fog: FogSettings, checked: bool) -> Vec<[u8;4]> {
+    let (mut scene,cam)=nova3d::showcase::showcase_scene(w as f32/h as f32);
+    gpu.clear_static_batch();
+    if checked {
+        gpu.set_validated_static_scene(&scene, scene.objects.len());
+        scene.objects[0].transform.m[3] += 0.2;
+    }
     let intermediate=gpu.create_intermediate_color(w,h);
     let output=gpu.device.create_texture(&wgpu::TextureDescriptor {
         label:Some("test surface"), size:wgpu::Extent3d {width:w,height:h,depth_or_array_layers:1},
@@ -42,12 +47,17 @@ fn direct_view_matches_offscreen_after_target_resize() {
     let cfg=RetroSettings { vertex_snap:1.0, ..RetroSettings::classic() };
     for (w,h) in [(96,72),(73,55)] {
         for fog in [FogSettings::default(), FogSettings {enabled:true,color:Color::rgb(0.5,0.6,0.7),start:2.,end:14.,opacity:0.8}] {
-        let via_view=rendered_bytes(&gpu,w,h,cfg,fog);
-        let reference_gpu=GpuBackend::new(w,h).unwrap();
-        let (scene,cam)=nova3d::showcase::showcase_scene(w as f32/h as f32);
-        let reference=reference_gpu.render_with_effects(&scene,&cam,cfg,fog);
-        let expected:Vec<_>=reference.pixels.iter().map(|p|p.color).collect();
-        assert_eq!(via_view,expected,"direct-view / offscreen differ at {w}x{h}");
+        for checked in [false, true] {
+            let before=gpu.static_batch_build_count();
+            let via_view=rendered_bytes(&gpu,w,h,cfg,fog,checked);
+            if checked {assert_eq!(gpu.static_batch_build_count(),before+2);}
+            let reference_gpu=GpuBackend::new(w,h).unwrap();
+            let (mut scene,cam)=nova3d::showcase::showcase_scene(w as f32/h as f32);
+            if checked { scene.objects[0].transform.m[3] += 0.2; }
+            let reference=reference_gpu.render_with_effects(&scene,&cam,cfg,fog);
+            let expected:Vec<_>=reference.pixels.iter().map(|p|p.color).collect();
+            assert_eq!(via_view,expected,"direct-view / offscreen differ at {w}x{h}, checked={checked}");
+        }
         }
     }
 }

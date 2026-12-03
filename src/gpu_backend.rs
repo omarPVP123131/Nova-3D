@@ -178,6 +178,7 @@ mod inner {
         /// Separate opt-in cache; normal forced-render API remains unchanged.
         per_light_cache: RwLock<Option<GpuLightShadowCache>>,
         static_batch_epoch: AtomicU64,
+        static_batch_builds: AtomicU64,
         /// Pipeline depth-only del shadow pass GPU (M7-96).
         shadow_pipeline: wgpu::RenderPipeline,
         /// Textura de salida del pass de efectos (M7-98, camino offscreen).
@@ -1495,6 +1496,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                 light_shadows: RwLock::new(Vec::new()),
                 per_light_cache: RwLock::new(None),
                 static_batch_epoch: AtomicU64::new(0),
+                static_batch_builds: AtomicU64::new(0),
                 shadow_pipeline,
                 fx_texture,
                 fx_view,
@@ -1686,6 +1688,9 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                 self.clear_per_light_shadows();
                 return Ok(ShadowUpdateStats::default());
             }
+            // Refresh validated static geometry before capturing the epoch so
+            // a shadow map generated on this call does not immediately expire.
+            self.static_for_scene(scene);
             let epoch = self.static_batch_epoch.load(Ordering::Relaxed);
             let mut guard = self.per_light_cache.write().unwrap();
             let previous = guard.take();
@@ -1800,13 +1805,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 
             // 2) Buffers de malla (el shadow pass no necesita texturas por
             //    objeto: un draw por lote). M1: reutiliza el lote estático.
-            let (static_mesh, dynamic_from) = {
-                let sb = self.static_batch.read().unwrap();
-                match sb.as_ref() {
-                    Some(b) => (Some(Arc::clone(&b.mesh)), b.static_n),
-                    None => (None, 0),
-                }
-            };
+            let (static_mesh, dynamic_from) = self.static_for_scene(scene);
             let dynamic = self.build_mesh_buffers_range(scene, dynamic_from, scene.objects.len());
 
             // 3) Textura depth: se REUTILIZA entre frames si las dimensiones
@@ -2014,14 +2013,73 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
         /// regenerar el mundo); `clear_static_batch` lo desactiva. La geometría
         /// y los atributos de vértice quedan congelados: al reordenar, quitar o
         /// cambiar objetos estáticos se debe reconstruir el lote. Cambiar sólo
-        /// los píxeles de sus texturas sí se detecta automáticamente.
+        /// los píxeles de sus texturas sí se detecta automáticamente. El número
+        /// se limita al tamaño inicial de la escena. Si luego la escena tiene
+        /// menos objetos que el lote, se dibuja la escena completa sin lote para
+        /// evitar índices obsoletos; si vuelve a crecer, sigue siendo obligatorio
+        /// reconstruir el lote congelado. Use `set_validated_static_scene` para
+        /// detectar cambios automáticamente a cambio de un coste de validación.
         pub fn set_static_scene(&self, scene: &Scene, static_count: usize) {
+            let static_count = static_count.min(scene.objects.len());
             let mesh = Arc::new(self.build_mesh_buffers_range(scene, 0, static_count));
             *self.static_batch.write().unwrap() = Some(Arc::new(StaticBatch {
                 mesh,
                 static_n: static_count,
+                snapshot: None,
             }));
+            self.static_batch_builds.fetch_add(1, Ordering::Relaxed);
             self.bump_static_batch_epoch();
+        }
+
+        /// Opt-in checked static prefix. Compares public geometry, transforms,
+        /// and vertex-baked material values bit-for-bit before every main or
+        /// shadow pass, rebuilding automatically on changes. Texture/filter
+        /// bindings are already refreshed independently. The check costs
+        /// O(vertices + indices) and a CPU snapshot; it is not a free cache.
+        /// Serialize scene edits, cache changes, renders, and shadow updates.
+        /// `static_count` is clamped to the initial scene length. A shorter
+        /// scene is safe; the original prefix length applies again on growth.
+        pub fn set_validated_static_scene(&self, scene: &Scene, static_count: usize) {
+            let static_count = static_count.min(scene.objects.len());
+            let mesh = Arc::new(self.build_mesh_buffers_range(scene, 0, static_count));
+            let snapshot = StaticSnapshot::capture(scene, static_count);
+            *self.static_batch.write().unwrap() = Some(Arc::new(StaticBatch {
+                mesh,
+                static_n: static_count,
+                snapshot: Some(snapshot),
+            }));
+            self.static_batch_builds.fetch_add(1, Ordering::Relaxed);
+            self.bump_static_batch_epoch();
+        }
+
+        /// Total static-buffer builds (including explicit replacements), since
+        /// this backend was created. Not bytes or a count of GPU draw calls.
+        pub fn static_batch_build_count(&self) -> u64 {
+            self.static_batch_builds.load(Ordering::Relaxed)
+        }
+
+        fn static_for_scene(&self, scene: &Scene) -> (Option<Arc<GpuMesh>>, usize) {
+            let mut guard = self.static_batch.write().unwrap();
+            let Some(batch) = guard.as_ref() else { return (None, 0) };
+            let n = batch.static_n.min(scene.objects.len());
+            if let Some(snapshot) = &batch.snapshot {
+                if !snapshot.matches(scene, n) {
+                    let replacement = Arc::new(StaticBatch {
+                        mesh: Arc::new(self.build_mesh_buffers_range(scene, 0, n)),
+                        static_n: batch.static_n,
+                        snapshot: Some(StaticSnapshot::capture(scene, n)),
+                    });
+                    *guard = Some(replacement);
+                    self.static_batch_builds.fetch_add(1, Ordering::Relaxed);
+                    self.bump_static_batch_epoch();
+                }
+            } else if n != batch.static_n {
+                // Old unchecked API promises a frozen prefix. When the scene
+                // shrinks, drawing stale ranges can panic or index a new object;
+                // fall back to a fresh full scene rather than drawing stale data.
+                return (None, 0);
+            }
+            (Some(Arc::clone(&guard.as_ref().unwrap().mesh)), n)
         }
 
         /// Desactiva el lote estático (todo vuelve a re-subirse por frame).
@@ -2738,13 +2796,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                 .write_buffer(&self.uniform_buffer, 0, bytemuck::bytes_of(&uniforms));
 
             // M1: lote estático cacheado (si existe) + objetos dinámicos.
-            let (static_mesh, dynamic_from) = {
-                let sb = self.static_batch.read().unwrap();
-                match sb.as_ref() {
-                    Some(b) => (Some(Arc::clone(&b.mesh)), b.static_n),
-                    None => (None, 0),
-                }
-            };
+            let (static_mesh, dynamic_from) = self.static_for_scene(scene);
             let dynamic = self.build_mesh_buffers_range(scene, dynamic_from, scene.objects.len());
 
             // Encode render commands.
@@ -2946,6 +2998,49 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
         mesh: Arc<GpuMesh>,
         /// Número de objetos de la escena que cubre (los dinámicos van después).
         static_n: usize,
+        // None preserves the faster, explicitly frozen legacy behavior.
+        snapshot: Option<StaticSnapshot>,
+    }
+
+    // Values used to build GpuVertex, captured exactly (NaNs and signed zero
+    // included). Texture content and filter are not baked into the mesh.
+    struct StaticSnapshot(Vec<StaticObjectSnapshot>);
+    struct StaticObjectSnapshot {
+        transform: [u32; 16],
+        material: [u32; 7],
+        vertices: Vec<[u32; 8]>,
+        indices: Vec<u32>,
+    }
+    impl StaticObjectSnapshot {
+        fn material(obj: &crate::scene::Object) -> [u32; 7] {
+            let m = &obj.material;
+            [m.albedo.r, m.albedo.g, m.albedo.b, m.specular.r,
+             m.specular.g, m.specular.b, m.shininess].map(f32::to_bits)
+        }
+        fn vertex(v: &crate::mesh::Vertex) -> [u32; 8] {
+            [v.position.x, v.position.y, v.position.z, v.normal.x,
+             v.normal.y, v.normal.z, v.uv.x, v.uv.y].map(f32::to_bits)
+        }
+    }
+    impl StaticSnapshot {
+        fn capture(scene: &Scene, n: usize) -> Self {
+            Self(scene.objects.iter().take(n).map(|obj| StaticObjectSnapshot {
+                transform: obj.transform.m.map(f32::to_bits),
+                material: StaticObjectSnapshot::material(obj),
+                vertices: obj.mesh.vertices.iter().map(StaticObjectSnapshot::vertex).collect(),
+                indices: obj.mesh.indices.clone(),
+            }).collect())
+        }
+        fn matches(&self, scene: &Scene, n: usize) -> bool {
+            self.0.len() == n && self.0.iter().zip(&scene.objects).all(|(a, b)| {
+                a.transform == b.transform.m.map(f32::to_bits)
+                    && a.material == StaticObjectSnapshot::material(b)
+                    && a.indices == b.mesh.indices
+                    && a.vertices.len() == b.mesh.vertices.len()
+                    && a.vertices.iter().zip(&b.mesh.vertices).all(|(a, b)|
+                        *a == StaticObjectSnapshot::vertex(b))
+            })
+        }
     }
 
     impl Backend for GpuBackend {
