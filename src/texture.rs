@@ -273,6 +273,12 @@ impl Texture {
         match filter {
             FilterMode::Nearest => get((lod + 0.5).floor() as usize).sample(u, v, filter),
             FilterMode::Bilinear => {
+                // Magnification clamps LOD to zero: the trilinear weight of the
+                // second level is zero. With finite coordinates all texels are
+                // finite, so sampling that level cannot affect the result.
+                if lod == 0.0 && u.is_finite() && v.is_finite() {
+                    return self.sample(u, v, filter);
+                }
                 let a = lod.floor() as usize;
                 let b = (a + 1).min(levels.len());
                 get(a)
@@ -418,6 +424,48 @@ impl UvTransform {
 #[cfg(test)]
 mod mip_selection_tests {
     use super::*;
+
+    #[test]
+    fn mip_bilinear_zero_lod_matches_previous_two_samples_bitwise() {
+        let mut seed = 0x1234_5678u32;
+        let mut rnd = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            seed
+        };
+        for (w, h) in [(1, 1), (1, 8), (7, 1), (2, 2), (3, 5), (16, 8), (31, 17)] {
+            let data = (0..w * h)
+                .map(|_| {
+                    let r = rnd();
+                    [r as u8, (r >> 8) as u8, (r >> 16) as u8, (r >> 24) as u8]
+                })
+                .collect();
+            let tex = Texture::new(w, h, data);
+            let levels = tex.generate_mipmaps();
+            let next = levels.first().unwrap_or(&tex);
+            for i in 0..5000 {
+                let u = (rnd() as i32 as f32) / 1_234_567.0;
+                let v = (rnd() as i32 as f32) / 987_654.0;
+                let lod = match i % 4 {
+                    0 => -5.0,
+                    1 => -0.0,
+                    2 => 0.0,
+                    _ => f32::NAN,
+                };
+                let a = tex.sample(u, v, FilterMode::Bilinear);
+                let b = next.sample(u, v, FilterMode::Bilinear);
+                let reference = a.lerp(b, 0.0);
+                let actual = tex.sample_mip(&levels, u, v, FilterMode::Bilinear, lod);
+                let bits = |c: Color| [c.r.to_bits(), c.g.to_bits(), c.b.to_bits(), c.a.to_bits()];
+                assert_eq!(
+                    bits(reference),
+                    bits(actual),
+                    "{w}x{h} u={u} v={v} lod={lod}"
+                );
+            }
+        }
+    }
     #[test]
     fn selects_and_blends_levels_and_clamps_lod() {
         let t = Texture::solid(Color::BLACK, 4, 4);
