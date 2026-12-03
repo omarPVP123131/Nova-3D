@@ -159,7 +159,12 @@ impl SoftwareBackend {
             vertex
         };
         // Match the GPU vertex stage's screen grid and preserve clip z/w.
-        let snap_clip = |mut cv: ClipVertex| {
+        let snap_clip = |mut cv: ClipVertex, bias: f32| {
+            // OpenGL clip space uses [-w,w]; two clip units correspond to one
+            // normalized depth unit. Depth-only passes exclude camera bias.
+            if bias != 0.0 {
+                cv.clip.z += 2.0 * bias * cv.clip.w;
+            }
             if before_clip && snap > 0.0 && cv.clip.w > 0.000001 {
                 let w = cv.clip.w;
                 let sx = (cv.clip.x / w * 0.5 + 0.5) * wf;
@@ -190,6 +195,9 @@ impl SoftwareBackend {
             materials.push(&obj.material);
             let normal_mat = model.normal_matrix();
             let shade_mode = obj.material.shade_mode;
+            // The depth-only renderer is used for shadow maps; camera overlay
+            // offsets must never alter those maps or their cache contract.
+            let depth_bias = if self.mode == RenderMode::Depth { 0.0 } else { obj.material.normalized_depth_bias() };
 
             for (i0, i1, i2) in obj.mesh.triangles() {
                 let v0 = obj.mesh.vertices[i0 as usize];
@@ -250,21 +258,21 @@ impl SoftwareBackend {
                     normal: wn0,
                     uv: v0.uv,
                     color: color0,
-                });
+                }, depth_bias);
                 let cv1 = snap_clip(ClipVertex {
                     clip: vp.transform_vec4(Vec4::from_vec3(wp1, 1.0)),
                     world_pos: wp1,
                     normal: wn1,
                     uv: v1.uv,
                     color: color1,
-                });
+                }, depth_bias);
                 let cv2 = snap_clip(ClipVertex {
                     clip: vp.transform_vec4(Vec4::from_vec3(wp2, 1.0)),
                     world_pos: wp2,
                     normal: wn2,
                     uv: v2.uv,
                     color: color2,
-                });
+                }, depth_bias);
 
                 if triangle_fully_inside(&cv0, &cv1, &cv2) {
                     // Clipping would return these three vertices unchanged.

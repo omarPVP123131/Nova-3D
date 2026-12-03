@@ -279,7 +279,7 @@ mod inner {
     }
 
     // ---- Vertex format (must match the WGSL VertexInput) ----
-    /// 19 floats = 76 bytes, no padding.
+    /// 20 floats = 80 bytes, no padding.
     #[repr(C)]
     #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
     pub struct GpuVertex {
@@ -290,6 +290,8 @@ mod inner {
         pub color: [f32; 4],
         /// specular.rgb (highlight tint) + shininess (Phong exponent).
         pub specular_shininess: [f32; 4],
+        /// Effective camera-only offset; unused in the shadow shader.
+        pub depth_bias: f32,
     }
 
     impl GpuVertex {
@@ -327,6 +329,11 @@ mod inner {
                         offset: 60,
                         shader_location: 5,
                         format: wgpu::VertexFormat::Float32x4, // specular.rgb + shininess
+                    },
+                    wgpu::VertexAttribute {
+                        offset: 76,
+                        shader_location: 6,
+                        format: wgpu::VertexFormat::Float32,
                     },
                 ],
             }
@@ -381,6 +388,7 @@ struct VertexInput {
     @location(3) world_pos: vec3<f32>,
     @location(4) color: vec4<f32>,
     @location(5) specular_shininess: vec4<f32>,
+    @location(6) depth_bias: f32,
 };
 
 struct VertexOutput {
@@ -425,7 +433,13 @@ struct Uniforms {
 fn vs_main(in: VertexInput) -> VertexOutput {
     var out: VertexOutput;
     out.clip_position = u.view_proj * vec4<f32>(in.position, 1.0);
-    // GPU snaps original vertices before hardware clipping; CPU snaps after clipping.
+    // WebGPU normalized clip depth is [0,w]. Camera bias intentionally also
+    // changes near/far clipping; the separate shadow vertex shader ignores it.
+    if (in.depth_bias != 0.0) {
+        out.clip_position.z = out.clip_position.z + in.depth_bias * out.clip_position.w;
+    }
+    // GPU snaps original vertices before hardware clipping; CPU supports
+    // both pre-clipping and post-clipping snapping.
     if (u.retro.x > 0.0 && out.clip_position.w > 0.000001) {
         let ndc = out.clip_position.xy / out.clip_position.w;
         let dims = u.retro.yz;
@@ -2267,6 +2281,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                             obj.material.specular.b,
                             obj.material.shininess,
                         ],
+                        depth_bias: obj.material.normalized_depth_bias(),
                     });
                 }
                 for &idx in &obj.mesh.indices {
@@ -3007,15 +3022,15 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     struct StaticSnapshot(Vec<StaticObjectSnapshot>);
     struct StaticObjectSnapshot {
         transform: [u32; 16],
-        material: [u32; 7],
+        material: [u32; 8],
         vertices: Vec<[u32; 8]>,
         indices: Vec<u32>,
     }
     impl StaticObjectSnapshot {
-        fn material(obj: &crate::scene::Object) -> [u32; 7] {
+        fn material(obj: &crate::scene::Object) -> [u32; 8] {
             let m = &obj.material;
             [m.albedo.r, m.albedo.g, m.albedo.b, m.specular.r,
-             m.specular.g, m.specular.b, m.shininess].map(f32::to_bits)
+             m.specular.g, m.specular.b, m.shininess, m.normalized_depth_bias()].map(f32::to_bits)
         }
         fn vertex(v: &crate::mesh::Vertex) -> [u32; 8] {
             [v.position.x, v.position.y, v.position.z, v.normal.x,

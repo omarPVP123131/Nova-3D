@@ -57,6 +57,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let first = 15 + extra - 8;
     let moving = 8;
+    // Explicit benchmark-only knob: select the material offset of moving objects.
+    // It is not a global engine option. Invalid and non-finite values are rejected.
+    let bias: f32 = std::env::var("NOVA_TEST_DEPTH_BIAS")
+        .unwrap_or_else(|_| "0".into())
+        .parse()?;
+    if !bias.is_finite() || !(-0.001..=0.001).contains(&bias) {
+        return Err("invalid NOVA_TEST_DEPTH_BIAS".into());
+    }
+    for object in &mut s.objects[first..first + moving] {
+        object.material.depth_bias = bias;
+    }
     let base: Vec<f32> = s.objects[first..first + moving]
         .iter()
         .map(|o| o.transform.m[3])
@@ -91,7 +102,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(not(feature = "gpu"))]
     let adapter = "CPU rasterizer";
     let mut csv = String::new();
-    writeln!(csv,"adapter={adapter} mode={mode} resolution=384x288 objects={} moving={} lights=2 moving_lights=2 shadow=two_192_pcf3 fog=on mipmaps={} ablation={} warmup=8 samples={frames} render_includes_gpu_readback=true",s.objects.len(),moving,quality.mipmaps,ablation)?;
+    writeln!(csv,"adapter={adapter} mode={mode} resolution=384x288 objects={} moving={} lights=2 moving_lights=2 shadow=two_192_pcf3 fog=on mipmaps={} ablation={} depth_bias={} warmup=8 samples={frames} render_includes_gpu_readback=true",s.objects.len(),moving,quality.mipmaps,ablation,bias)?;
     writeln!(
         csv,
         "frame,shadow_ms,render_ms,maps_rendered,maps_reused,static_builds"
