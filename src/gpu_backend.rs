@@ -2647,6 +2647,88 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             })
         }
 
+        /// Render a fresh offscreen frame and synchronously read its real main-pass
+        /// depth in row-major top-left order. Values are window depth in [0, 1],
+        /// near=0, background/far=1; perspective depth is nonlinear. Camera
+        /// clipping, culling, vertex snapping and material depth bias apply.
+        /// Fog and color-only retro effects do not modify depth. GPU's existing
+        /// color/framebuffer APIs are unchanged and still return placeholder depth.
+        ///
+        /// This allocates a temporary depth attachment and staging buffer, then
+        /// performs an additional full render, GPU-to-CPU copy and blocking map;
+        /// it does not return the color of this same render. To compare it with
+        /// a separate color render, keep scene, camera and backend state unchanged.
+        /// Color post-effects that move samples (e.g. chromatic shift) need not
+        /// align with this geometry depth. This is a main render, so it also
+        /// updates render statistics such as draw calls. Serialize renders and
+        /// state changes on this backend: the color target and uniforms are shared.
+        /// Not a shadow map or an arbitrary externally supplied window target.
+        /// Mapping errors are returned instead of silently producing fictitious depth.
+        pub fn render_depth_readback(
+            &self,
+            scene: &Scene,
+            camera: &Camera,
+            settings: crate::retro_style::RetroSettings,
+        ) -> Result<Vec<f32>, String> {
+            self.with_main_pipelines(TARGET_FORMAT, |pipes| {
+                // Separate attachment: the existing depth target and render path
+                // retain their original usage flags and do not pay for a copy.
+                let depth = self.device.create_texture(&wgpu::TextureDescriptor {
+                    label: Some("Main Depth Readback Texture"),
+                    size: wgpu::Extent3d { width: self.width, height: self.height, depth_or_array_layers: 1 },
+                    mip_level_count: 1, sample_count: 1, dimension: wgpu::TextureDimension::D2,
+                    format: wgpu::TextureFormat::Depth32Float,
+                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+                    view_formats: &[],
+                });
+                let depth_view = depth.create_view(&wgpu::TextureViewDescriptor::default());
+                let mut encoder = self.encode_frame(
+                    scene, camera, &self.texture_view, &depth_view, pipes,
+                    settings.normalized(), self.width, self.height,
+                    crate::fog::FogSettings::default(),
+                );
+                let row_bytes = u64::from(self.width) * 4;
+                let padded = (row_bytes + 255) & !255;
+                let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("Main Depth Readback Buffer"),
+                    size: padded * u64::from(self.height),
+                    usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+                    mapped_at_creation: false,
+                });
+                encoder.copy_texture_to_buffer(
+                    wgpu::ImageCopyTexture {
+                        texture: &depth, mip_level: 0,
+                        origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::DepthOnly,
+                    },
+                    wgpu::ImageCopyBuffer {
+                        buffer: &buffer,
+                        layout: wgpu::ImageDataLayout {
+                            offset: 0, bytes_per_row: Some(padded as u32), rows_per_image: None,
+                        },
+                    },
+                    wgpu::Extent3d { width: self.width, height: self.height, depth_or_array_layers: 1 },
+                );
+                self.queue.submit(Some(encoder.finish()));
+                let slice = buffer.slice(..);
+                let (tx, rx) = std::sync::mpsc::channel();
+                slice.map_async(wgpu::MapMode::Read, move |result| { let _ = tx.send(result); });
+                self.device.poll(wgpu::Maintain::Wait);
+                rx.recv().map_err(|e| format!("depth readback channel: {e}"))?
+                    .map_err(|e| format!("depth readback mapping: {e}"))?;
+                let data = slice.get_mapped_range();
+                let mut out = Vec::with_capacity(self.width as usize * self.height as usize);
+                for y in 0..self.height as usize {
+                    let start = y * padded as usize;
+                    for bytes in data[start..start + row_bytes as usize].chunks_exact(4) {
+                        out.push(f32::from_ne_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]));
+                    }
+                }
+                drop(data);
+                buffer.unmap();
+                Ok(out)
+            })
+        }
+
         /// Núcleo compartido: uniforms + malla + render pass sobre vistas
         /// arbitrarias. Devuelve el encoder ABIERTO (sin someter) para que el
         /// llamador añada operaciones (readback) o lo someta directamente.
