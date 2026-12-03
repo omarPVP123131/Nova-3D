@@ -8,7 +8,9 @@ use nova3d::Renderer;
 /// Golden hash of the showcase frame at 256x192, 4:3.
 /// If you intentionally change rendering, update this to the value printed by
 /// the failing assertion.
-const SHOWCASE_HASH: u64 = 61789927923141071;
+// Updated after reviewing the anchored depth interpolation change: 9 RGB pixels
+// changed in the 256x192 showcase compared with the previous reference.
+const SHOWCASE_HASH: u64 = 1082251190421575862;
 
 fn render_showcase() -> u64 {
     let (scene, camera) = showcase_scene(4.0 / 3.0);

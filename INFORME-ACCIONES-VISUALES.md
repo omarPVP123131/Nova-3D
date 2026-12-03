@@ -1,5 +1,7 @@
 # Evidencia visual: movimiento, carga y controles
 
+**Nota histórica:** este informe describe las capturas originales del commit `e02c83c`. Posteriormente se detectó competencia de profundidad en la caja insertada; los scripts se actualizaron. Para el diagnóstico, la corrección, las limitaciones y las nuevas imágenes, ver `INFORME-PROFUNDIDAD-Y-MOVIMIENTO.md`. Para reproducir exactamente esta versión histórica de los scripts, consultar el commit `e02c83c` sin sobrescribir el trabajo actual.
+
 ## Qué muestra cada archivo
 
 Las visualizaciones son fotogramas nuevos renderizados para inspección, no grabaciones reconstruidas de los cronómetros del informe anterior. Cámara fija, resolución interna 384×288, niebla activada, mipmaps bilineales y dos sombras por luz de 192×192 PCF3. Panel izquierdo: rasterizador CPU; panel derecho: ruta wgpu con **Vulkan llvmpipe, software en CPU**, no una GPU física.
