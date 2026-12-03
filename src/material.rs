@@ -26,6 +26,12 @@ pub struct Material {
     pub shininess: f32,
     pub shade_mode: ShadeMode,
     pub filter: FilterMode,
+    /// Optional camera depth offset in normalized [0,1] depth units. Negative
+    /// pulls toward the camera; positive pushes away. Default zero. Intended
+    /// for intentionally overlapping surfaces; it can override real depth
+    /// ordering and affects camera clipping/fog. It does not affect shadow maps.
+    /// Finite values clamp to ±0.001; non-finite values disable the offset.
+    pub depth_bias: f32,
 }
 
 impl Default for Material {
@@ -37,11 +43,21 @@ impl Default for Material {
             shininess: 16.0,
             shade_mode: ShadeMode::Phong,
             filter: FilterMode::Bilinear,
+            depth_bias: 0.0,
         }
     }
 }
 
 impl Material {
+    /// Effective bounded camera-depth offset. Non-finite values disable it.
+    pub fn normalized_depth_bias(&self) -> f32 {
+        if self.depth_bias.is_finite() {
+            self.depth_bias.clamp(-0.001, 0.001)
+        } else {
+            0.0
+        }
+    }
+
     /// Texture sample (white if there is no texture) — used for Gouraud tinting.
     pub fn texture_sample(&self, uv: Vec2) -> Color {
         match &self.diffuse_texture {
@@ -86,6 +102,7 @@ impl Material {
             shininess: 0.0,
             shade_mode: ShadeMode::Phong,
             filter: FilterMode::Nearest,
+            depth_bias: 0.0,
         }
     }
 
@@ -98,6 +115,7 @@ impl Material {
             shininess: 16.0,
             shade_mode: ShadeMode::Phong,
             filter: FilterMode::Bilinear,
+            depth_bias: 0.0,
         }
     }
 }
