@@ -15,7 +15,7 @@ fn moving_light_independently_generated_maps_and_disable() {
   let lc=fixture::light_camera(&mut scene,t);let map=fixture::cpu_shadow(&scene,&lc,128);
   assert!(map.iter().filter(|d|**d<0.999).count()>200,"CPU map is empty");
   fixture::configure_cpu(&mut cpu,map.clone(),&lc,128);
-  for pcf in [1,3] {
+  for pcf in [1,3,5] {
    cpu.shadow_pcf=pcf;gpu.render_shadow_map_on_gpu(&scene,lc.view_projection(),128,128,fixture::BIAS,pcf,fixture::DARKNESS);
    assert!(gpu.shadow_map_is_gpu_owned());let gpu_map=gpu.read_current_shadow_map().expect("GPU map readback");
    assert_eq!(gpu_map.len(),map.len());assert!(gpu_map.iter().filter(|d|**d<0.999).count()>200,"GPU map is empty");
