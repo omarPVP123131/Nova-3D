@@ -206,6 +206,51 @@ mod app {
             None
         }
     }
+    #[cfg(target_os = "windows")]
+    fn system_version() -> String {
+        #[repr(C)]
+        struct OsVersion {
+            size: u32,
+            major: u32,
+            minor: u32,
+            build: u32,
+            platform: u32,
+            service: [u16; 128],
+        }
+        #[link(name = "ntdll")]
+        extern "system" {
+            fn RtlGetVersion(info: *mut OsVersion) -> i32;
+        }
+        let mut info = OsVersion {
+            size: std::mem::size_of::<OsVersion>() as u32,
+            major: 0,
+            minor: 0,
+            build: 0,
+            platform: 0,
+            service: [0; 128],
+        };
+        if unsafe { RtlGetVersion(&mut info) } == 0 {
+            format!("Windows {}.{} build {}", info.major, info.minor, info.build)
+        } else {
+            "no disponible".into()
+        }
+    }
+    #[cfg(target_os = "linux")]
+    fn system_version() -> String {
+        std::fs::read_to_string("/etc/os-release")
+            .ok()
+            .and_then(|s| {
+                s.lines().find_map(|line| {
+                    line.strip_prefix("PRETTY_NAME=")
+                        .map(|v| v.trim_matches('"').chars().take(150).collect())
+                })
+            })
+            .unwrap_or_else(|| "no disponible".into())
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    fn system_version() -> String {
+        "no disponible".into()
+    }
     fn fingerprint() -> String {
         let mut cpu = String::new();
         #[cfg(target_os = "linux")]
@@ -245,8 +290,9 @@ mod app {
             }
         }
         format!(
-            "sistema={} arquitectura={} procesador={} hilos_logicos_disponibles={} memoria={}\n",
+            "sistema={} version_sistema={:?} arquitectura={} procesador={} hilos_logicos_disponibles={} memoria={}\n",
             std::env::consts::OS,
+            system_version(),
             std::env::consts::ARCH,
             if cpu.is_empty() {
                 "no disponible"
@@ -256,6 +302,117 @@ mod app {
             logical,
             memory
         )
+    }
+    /// Probe each API independently. Enumeration is not a rendering test and
+    /// may miss unavailable drivers or devices hidden by the OS/sandbox.
+    fn adapter_inventory(report: &mut String) {
+        report.push_str("\n=== INVENTARIO WGPU (no cambia el adaptador seleccionado) ===\n");
+        report.push_str(&format!(
+            "variables_presentes: WGPU_BACKEND={} WGPU_ADAPTER_NAME={} WGPU_POWER_PREF={}\n",
+            std::env::var_os("WGPU_BACKEND").is_some(),
+            std::env::var_os("WGPU_ADAPTER_NAME").is_some(),
+            std::env::var_os("WGPU_POWER_PREF").is_some()
+        ));
+        let mut apis = vec![("Vulkan", wgpu::Backends::VULKAN)];
+        #[cfg(target_os = "windows")]
+        apis.push(("DX12", wgpu::Backends::DX12));
+        #[cfg(target_os = "macos")]
+        apis.push(("Metal", wgpu::Backends::METAL));
+        apis.push(("GL", wgpu::Backends::GL));
+        for (name, backend) in apis {
+            let result = std::panic::catch_unwind(|| {
+                let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+                    backends: backend,
+                    ..Default::default()
+                });
+                let adapters = instance.enumerate_adapters(backend);
+                adapters.iter().map(|a| a.get_info()).collect::<Vec<_>>()
+            });
+            match result {
+                Ok(infos) => {
+                    report.push_str(&format!(
+                        "api={name} adaptadores_enumerados={}\n",
+                        infos.len()
+                    ));
+                    for (i, a) in infos.iter().enumerate() {
+                        report.push_str(&format!("api={name} indice={i} nombre={:?} tipo={:?} vendor={:04x} device={:04x} driver={:?} detalle_driver={:?}\n",a.name,a.device_type,a.vendor,a.device,a.driver,a.driver_info));
+                    }
+                }
+                Err(_) => report.push_str(&format!("api={name} error=fallo_al_enumerar\n")),
+            }
+        }
+        report.push_str("Un mismo dispositivo puede aparecer en varias APIs. No se crea ni mide un device por cada entrada; listar no garantiza que pueda renderizar. Ausencia en lista no prueba ausencia fisica. Seleccion automatica para medicion sin cambios.\n");
+    }
+    fn effect_bench(
+        engine: &mut Engine,
+        gpu: bool,
+        tx: &Sender<Msg>,
+        report: &mut String,
+    ) -> Result<(), String> {
+        let name = if gpu { "GPU" } else { "CPU" };
+        report.push_str("\n--- EFECTOS AISLADOS: 4 pares AB BA AB BA ---\n");
+        let base = Settings {
+            gpu,
+            fog: false,
+            shadows: false,
+            cache: true,
+            filter: false,
+        };
+        let mut fog = base;
+        fog.fog = true;
+        let mut shadows = base;
+        shadows.shadows = true;
+        let mut floor = base;
+        floor.filter = true;
+        let mut uncached = shadows;
+        uncached.cache = false;
+        for (label, a, b) in [
+            ("niebla", base, fog),
+            ("sombras_cacheadas", base, shadows),
+            ("filtro_suelo", base, floor),
+            ("cache_sombras", uncached, shadows),
+        ] {
+            send(tx, format!("Midiendo {name}: efecto {label}"));
+            let mut all_a = Vec::new();
+            let mut all_b = Vec::new();
+            for rep in 0..4 {
+                let order = if rep % 2 == 0 {
+                    [("A", a), ("B", b)]
+                } else {
+                    [("B", b), ("A", a)]
+                };
+                for (side, settings) in order {
+                    let mut times = Vec::new();
+                    let (mut rendered, mut reused) = (0, 0);
+                    for i in 0..(WARM + SAMPLES) {
+                        let start = Instant::now();
+                        let (frame, r, u) = engine.render(settings, 0.)?;
+                        let ms = start.elapsed().as_secs_f64() * 1000.;
+                        std::hint::black_box(frame);
+                        if i >= WARM {
+                            times.push(ms);
+                            rendered += r;
+                            reused += u;
+                        }
+                    }
+                    times.sort_by(f64::total_cmp);
+                    let median = (times[SAMPLES / 2 - 1] + times[SAMPLES / 2]) / 2.;
+                    let p90 = times[(SAMPLES * 9).div_ceil(10) - 1];
+                    report.push_str(&format!("efecto={label} rep={} lado={side} mediana_ms={median:.3} p90_ms={p90:.3} mapas_renderizados={rendered} mapas_reutilizados={reused} muestras_ms={times:?}\n",rep+1));
+                    if side == "A" {
+                        all_a.push(median)
+                    } else {
+                        all_b.push(median)
+                    }
+                }
+            }
+            let diffs: Vec<f64> = all_a.iter().zip(&all_b).map(|(a, b)| b - a).collect();
+            let mut sorted = diffs.clone();
+            sorted.sort_by(f64::total_cmp);
+            let paired = (sorted[1] + sorted[2]) / 2.;
+            report.push_str(&format!("efecto_resumen={label} A=base B=efecto delta_b_menos_a_mediana_pareada_ms={paired:.3} deltas_por_pareja_ms={diffs:?}\n"));
+        }
+        Ok(())
     }
     fn out_path() -> Result<PathBuf, String> {
         if let Some(dir) =
@@ -464,15 +621,16 @@ mod app {
                 report.push_str(&format!("caso={case} cache={cache} mediana_ms={median:.3} p90_ms={p90:.3} mapas_renderizados={rendered} mapas_reutilizados={reused} muestras_ms={times:?}\n"));
             }
         }
+        effect_bench(engine, gpu, tx, report)?;
         Ok(())
     }
     fn worker(tx: Sender<Msg>, rx: mpsc::Receiver<char>, headless: bool) -> Result<(), String> {
         let mut report = format!(
-            "NOVA 3D - INFORME DE DIAGNOSTICO v1\nVersion motor: {} (base 54c4a8b, diagnostico v1)\n{}",
+            "NOVA 3D - INFORME DE DIAGNOSTICO v2\nVersion motor: {} (base 24966cd, diagnostico v2)\n{}",
             env!("CARGO_PKG_VERSION"),
             fingerprint()
         );
-        report.push_str("Escena sintetica con camara fija, 384x288, dos mapas 192x192 PCF3, mipmaps bilineales y niebla. 3 calentamientos y 12 mediciones por caso. Tiempo por cuadro incluye actualizar sombras, renderizar y en GPU lectura de vuelta; no mide presentacion en pantalla ni FPS real. Muestras con orden fijo, sujetas a ruido. No se prueba una ventana GPU nativa ni VRAM. No se recopilan archivos personales, nombres de usuario ni claves.\n");
+        report.push_str("Escena sintetica con camara fija, 384x288, dos mapas 192x192 PCF3 y mipmaps bilineales. 3 calentamientos y 12 muestras por bloque. Tiempo incluye actualizar sombras, renderizar y en GPU lectura de vuelta; no mide presentacion en pantalla ni FPS real. Escenarios movilidad con orden fijo; efectos aislados en 4 pares AB BA AB BA, camara y luces fijas: A sin efecto y B con efecto, salvo cache A forzada y B cache. Las otras opciones se desactivan (mipmaps siempre activos; para cache las sombras estan activas). Repeticiones dentro de una ejecucion, sujetas a ruido. No se prueba ventana GPU nativa, VRAM ni todos los adaptadores. No se recopilan archivos personales, nombres de usuario ni claves.\n");
         let mut images = Vec::new();
         let mut e = Engine::cpu();
         let cpu_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -483,6 +641,8 @@ mod app {
             Ok(Err(x)) => report.push_str(&format!("estado_cpu=error: {x}\n")),
             Err(_) => report.push_str("estado_cpu=error: panic\n"),
         }
+        send(&tx, "Buscando adaptadores graficos...".into());
+        adapter_inventory(&mut report);
         send(&tx, "Inicializando GPU...".into());
         let gpu_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(
             || -> Result<(), String> {
