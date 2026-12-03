@@ -10,11 +10,13 @@ mod app {
     use image::{codecs::png::PngEncoder, ColorType, ImageEncoder};
     use minifb::{Key, KeyRepeat, Scale, Window, WindowOptions};
     use nova3d::gpu_backend::GpuBackend;
-    use nova3d::light_shadows::{CpuShadowCache, LightShadowSpec};
+    use nova3d::light_shadows::{
+        lightweight_shadow_specs, CpuShadowCache, LightShadow, LightShadowSpec,
+    };
     use nova3d::math::{radians, Vec3};
     use nova3d::retro_style::RetroSettings;
     use nova3d::texture::TextureQuality;
-    use nova3d::{Camera, Framebuffer, Light, Scene, SoftwareBackend};
+    use nova3d::{Backend, Camera, Framebuffer, Light, RenderMode, Scene, SoftwareBackend};
     use std::io::Write;
     use std::path::PathBuf;
     use std::sync::mpsc::{self, Sender};
@@ -31,6 +33,7 @@ mod app {
         shadows: bool,
         cache: bool,
         filter: bool,
+        shadow_variant: u8,
     }
     impl Default for Settings {
         fn default() -> Self {
@@ -40,6 +43,7 @@ mod app {
                 shadows: true,
                 cache: true,
                 filter: false,
+                shadow_variant: 0,
             }
         }
     }
@@ -78,7 +82,16 @@ mod app {
             s: Settings,
             phase: f32,
         ) -> Result<(Framebuffer, usize, usize), String> {
-            let specs = fixture::specs(&mut self.scene, phase);
+            let mut specs = fixture::specs(&mut self.scene, phase);
+            match s.shadow_variant {
+                1 => specs.iter_mut().for_each(|x| x.pcf = 1),
+                2 => specs.iter_mut().for_each(|x| {
+                    x.width = 96;
+                    x.height = 96;
+                }),
+                3 => specs = lightweight_shadow_specs(&specs),
+                _ => (),
+            }
             let quality = TextureQuality {
                 mipmaps: true,
                 anisotropic_4x: s.filter,
@@ -108,27 +121,45 @@ mod app {
             } else {
                 let mut forced_maps = Vec::new();
                 if s.shadows {
+                    let views: Vec<(LightShadowSpec, Camera)> = specs
+                        .iter()
+                        .map(|spec| {
+                            let p = match self.scene.lights[spec.light_index] {
+                                Light::Point { position, .. } => position,
+                                _ => unreachable!(),
+                            };
+                            let mut c = Camera::new(p, Vec3::new(0., 0.5, 0.), radians(112.), 1.);
+                            c.near = 0.4;
+                            c.far = 32.;
+                            (*spec, c)
+                        })
+                        .collect();
                     if s.cache {
-                        let views: Vec<(LightShadowSpec, Camera)> = specs
-                            .iter()
-                            .map(|spec| {
-                                let p = match self.scene.lights[spec.light_index] {
-                                    Light::Point { position, .. } => position,
-                                    _ => unreachable!(),
-                                };
-                                let mut c =
-                                    Camera::new(p, Vec3::new(0., 0.5, 0.), radians(112.), 1.);
-                                c.near = 0.4;
-                                c.far = 32.;
-                                (*spec, c)
-                            })
-                            .collect();
                         let st = self.cache.update(&self.scene, &views)?;
                         rendered = st.rendered;
                         reused = st.reused;
                     } else {
                         rendered = specs.len();
-                        forced_maps = fixture::maps(&mut self.scene, phase);
+                        for (spec, camera) in views {
+                            let mut r = SoftwareBackend::new(spec.width, spec.height);
+                            r.mode = RenderMode::Depth;
+                            let depth = r
+                                .render_scene(&self.scene, &camera)
+                                .pixels
+                                .iter()
+                                .map(|p| p.depth)
+                                .collect();
+                            forced_maps.push(LightShadow {
+                                light_index: spec.light_index,
+                                depth,
+                                width: spec.width,
+                                height: spec.height,
+                                light_vp: spec.light_vp,
+                                bias: spec.bias,
+                                pcf: spec.pcf,
+                                darkness: spec.darkness,
+                            });
+                        }
                     }
                 }
                 let maps = if s.shadows && s.cache {
@@ -357,6 +388,7 @@ mod app {
             shadows: false,
             cache: true,
             filter: false,
+            shadow_variant: 0,
         };
         let mut fog = base;
         fog.fog = true;
@@ -411,6 +443,89 @@ mod app {
             sorted.sort_by(f64::total_cmp);
             let paired = (sorted[1] + sorted[2]) / 2.;
             report.push_str(&format!("efecto_resumen={label} A=base B=efecto delta_b_menos_a_mediana_pareada_ms={paired:.3} deltas_por_pareja_ms={diffs:?}\n"));
+        }
+        Ok(())
+    }
+    /// Same scene and lighting: only shadow settings differ. Warm after every switch.
+    fn shadow_bench(
+        engine: &mut Engine,
+        gpu: bool,
+        tx: &Sender<Msg>,
+        report: &mut String,
+        images: &mut Vec<(String, Vec<u8>)>,
+    ) -> Result<(), String> {
+        let name = if gpu { "gpu" } else { "cpu" };
+        report.push_str("\n--- SOMBRAS: variantes cacheadas, 4 pares AB BA AB BA ---\n");
+        let base = Settings {
+            gpu,
+            fog: false,
+            shadows: true,
+            cache: true,
+            filter: false,
+            shadow_variant: 0,
+        };
+        let base_frame = engine.render(base, 0.)?.0;
+        images.push((format!("{name}-sombras-base"), png(&base_frame)?));
+        for (variant, label) in [
+            (1, "dos_192_pcf1"),
+            (2, "dos_96_pcf3"),
+            (3, "ligero_una_128_pcf1"),
+        ] {
+            let b = Settings {
+                shadow_variant: variant,
+                ..base
+            };
+            let image = engine.render(b, 0.)?.0;
+            let (mean, max, n) = compare(&base_frame, &image);
+            images.push((format!("{name}-sombras-{label}"), png(&image)?));
+            let forced = engine.render(Settings { cache: false, ..b }, 0.)?.0;
+            let (cm, cx, cn) = compare(&image, &forced);
+            report.push_str(&format!("sombra_imagen={label} vs_base_rgb_media={mean:.4}/255 maximo={max}/255 pixeles_distintos={n}/{} cache_vs_forzada_media={cm:.4}/255 maximo={cx}/255 pixeles_distintos={cn}\n", W*H));
+            let mut a_medians = Vec::new();
+            let mut b_medians = Vec::new();
+            for rep in 0..4 {
+                let order = if rep % 2 == 0 {
+                    [("A", base), ("B", b)]
+                } else {
+                    [("B", b), ("A", base)]
+                };
+                for (side, config) in order {
+                    send(
+                        tx,
+                        format!("Comparando {name}: {label} {side} {} de 4", rep + 1),
+                    );
+                    let mut times = Vec::new();
+                    let (mut rendered, mut reused) = (0, 0);
+                    for i in 0..(WARM + SAMPLES) {
+                        let start = Instant::now();
+                        let (frame, r, u) = engine.render(config, 0.)?;
+                        let elapsed = start.elapsed().as_secs_f64() * 1000.;
+                        std::hint::black_box(frame);
+                        if i >= WARM {
+                            times.push(elapsed);
+                            rendered += r;
+                            reused += u;
+                        }
+                    }
+                    times.sort_by(f64::total_cmp);
+                    let median = (times[SAMPLES / 2 - 1] + times[SAMPLES / 2]) / 2.;
+                    let p90 = times[(SAMPLES * 9).div_ceil(10) - 1];
+                    report.push_str(&format!("sombra={label} rep={} lado={side} mediana_ms={median:.3} p90_ms={p90:.3} mapas_renderizados={rendered} mapas_reutilizados={reused} muestras_ms={times:?}\n",rep+1));
+                    if side == "A" {
+                        a_medians.push(median);
+                    } else {
+                        b_medians.push(median);
+                    }
+                }
+            }
+            let diffs: Vec<f64> = a_medians
+                .iter()
+                .zip(&b_medians)
+                .map(|(a, b)| b - a)
+                .collect();
+            let mut sorted = diffs.clone();
+            sorted.sort_by(f64::total_cmp);
+            report.push_str(&format!("sombra_resumen={label} A=dos_192_pcf3 B={label} delta_b_menos_a_mediana_pareada_ms={:.3} deltas_por_pareja_ms={diffs:?}\n",(sorted[1]+sorted[2])/2.));
         }
         Ok(())
     }
@@ -622,14 +737,16 @@ mod app {
             }
         }
         effect_bench(engine, gpu, tx, report)?;
+        shadow_bench(engine, gpu, tx, report, images)?;
         Ok(())
     }
     fn worker(tx: Sender<Msg>, rx: mpsc::Receiver<char>, headless: bool) -> Result<(), String> {
         let mut report = format!(
-            "NOVA 3D - INFORME DE DIAGNOSTICO v2\nVersion motor: {} (base 24966cd, diagnostico v2)\n{}",
+            "NOVA 3D - INFORME DE DIAGNOSTICO v3\nVersion motor: {} (base b20c540, diagnostico v3)\n{}",
             env!("CARGO_PKG_VERSION"),
             fingerprint()
         );
+        report.push_str("Comparacion adicional de sombras: A dos mapas 192 PCF3; B dos mapas 192 PCF1, dos mapas 96 PCF3, o una sombra 128 PCF1. Niebla y filtro apagados, cache activa. No se selecciona perfil automaticamente. 4 pares por variante.\n");
         report.push_str("Escena sintetica con camara fija, 384x288, dos mapas 192x192 PCF3 y mipmaps bilineales. 3 calentamientos y 12 muestras por bloque. Tiempo incluye actualizar sombras, renderizar y en GPU lectura de vuelta; no mide presentacion en pantalla ni FPS real. Escenarios movilidad con orden fijo; efectos aislados en 4 pares AB BA AB BA, camara y luces fijas: A sin efecto y B con efecto, salvo cache A forzada y B cache. Las otras opciones se desactivan (mipmaps siempre activos; para cache las sombras estan activas). Repeticiones dentro de una ejecucion, sujetas a ruido. No se prueba ventana GPU nativa, VRAM ni todos los adaptadores. No se recopilan archivos personales, nombres de usuario ni claves.\n");
         let mut images = Vec::new();
         let mut e = Engine::cpu();
@@ -705,6 +822,9 @@ mod app {
                 Ok('s') => settings.shadows = !settings.shadows,
                 Ok('c') => settings.cache = !settings.cache,
                 Ok('f') => settings.filter = !settings.filter,
+                Ok('l') => {
+                    settings.shadow_variant = if settings.shadow_variant == 3 { 0 } else { 3 }
+                }
                 _ => {}
             }
             phase += previous.elapsed().as_secs_f32() * 0.35;
@@ -714,7 +834,7 @@ mod app {
             }));
             match result {
                 Ok(Ok((f, _, _))) => {
-                    let t=format!("LISTO - {} | N niebla {} | S sombras {} | C cache {} | F filtro {} | B cambia CPU/GPU | ESC salir",if settings.gpu{"GPU"}else{"CPU"},settings.fog,settings.shadows,settings.cache,settings.filter);
+                    let t=format!("LISTO - {} | N niebla {} | S sombras {} | C cache {} | F filtro {} | L ligero {} | B cambia CPU/GPU | ESC salir",if settings.gpu{"GPU"}else{"CPU"},settings.fog,settings.shadows,settings.cache,settings.filter,settings.shadow_variant == 3);
                     let _ = tx.send(Msg::Frame(pixels(&f), t));
                 }
                 _ => {
@@ -805,6 +925,7 @@ mod app {
                     (Key::S, 's'),
                     (Key::C, 'c'),
                     (Key::F, 'f'),
+                    (Key::L, 'l'),
                 ] {
                     if window.is_key_pressed(key, KeyRepeat::No) {
                         let _ = ctrl.send(c);
