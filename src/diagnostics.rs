@@ -259,3 +259,42 @@ mod tests {
         assert!(art.contains('@') || art.contains('%') || art.contains('#'));
     }
 }
+
+/// FPS derived from measured per-frame durations. This describes only what was
+/// timed, not presentation, vsync, or a complete game loop unless those were
+/// included in the supplied durations. Extreme individual frames are noisy.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FrameRateStats {
+    pub frames: usize,
+    pub avg_fps: f64,
+    pub min_fps: f64,
+    pub max_fps: f64,
+}
+
+impl FrameRateStats {
+    /// Reject missing, non-positive or non-finite samples instead of silently
+    /// reporting an invalid rate. Average is frames / total elapsed frame time,
+    /// not the arithmetic mean of each instantaneous FPS.
+    pub fn from_frame_times_ms(times: &[f64]) -> Option<Self> {
+        if times.is_empty() || times.iter().any(|t| !t.is_finite() || *t <= 0.0) {
+            return None;
+        }
+        let mut sum = 0.0;
+        let mut min_ms = f64::INFINITY;
+        let mut max_ms = 0.0f64;
+        for &ms in times {
+            sum += ms;
+            min_ms = min_ms.min(ms);
+            max_ms = max_ms.max(ms);
+        }
+        if !sum.is_finite() || !(1000.0 / min_ms).is_finite() {
+            return None;
+        }
+        Some(Self {
+            frames: times.len(),
+            avg_fps: times.len() as f64 * 1000.0 / sum,
+            min_fps: 1000.0 / max_ms,
+            max_fps: 1000.0 / min_ms,
+        })
+    }
+}
