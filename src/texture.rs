@@ -193,10 +193,39 @@ impl Texture {
                 let y0 = fy.floor() as i32;
                 let tx = fx - x0 as f32;
                 let ty = fy - y0 as f32;
-                let c00 = self.texel(x0, y0);
-                let c10 = self.texel(x0 + 1, y0);
-                let c01 = self.texel(x0, y0 + 1);
-                let c11 = self.texel(x0 + 1, y0 + 1);
+                // After wrapping UVs, most coordinates are already in range.
+                // Wrap each axis once, rather than applying integer remainder
+                // separately for all four texels. The fallback preserves repeat
+                // behavior at boundaries and unusual finite coordinates.
+                #[inline]
+                fn wrap(x: i32, n: i32) -> i32 {
+                    if x >= 0 && x < n {
+                        x
+                    } else if x == -1 && n > 0 {
+                        n - 1
+                    } else {
+                        x.rem_euclid(n)
+                    }
+                }
+                let w = self.width as i32;
+                let h = self.height as i32;
+                let x = wrap(x0, w);
+                let y = wrap(y0, h);
+                let x1 = if x + 1 == w { 0 } else { x + 1 };
+                let y1 = if y + 1 == h { 0 } else { y + 1 };
+                let pixel = |x: i32, y: i32| {
+                    let p = self.data[(y as u32 * self.width + x as u32) as usize];
+                    [
+                        p[0] as f32 / 255.0,
+                        p[1] as f32 / 255.0,
+                        p[2] as f32 / 255.0,
+                        p[3] as f32 / 255.0,
+                    ]
+                };
+                let c00 = pixel(x, y);
+                let c10 = pixel(x1, y);
+                let c01 = pixel(x, y1);
+                let c11 = pixel(x1, y1);
                 let mut acc = [0.0f32; 4];
                 for i in 0..4 {
                     let top = c00[i] * (1.0 - tx) + c10[i] * tx;
