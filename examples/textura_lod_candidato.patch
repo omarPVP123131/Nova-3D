@@ -1,0 +1,18 @@
+diff --git a/src/gpu_backend.rs b/src/gpu_backend.rs
+index a049fa1..f06019f 100644
+--- a/src/gpu_backend.rs
++++ b/src/gpu_backend.rs
+@@ -577,7 +577,12 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+     let minor_len = min(rx, ry);
+     let axis = select(uv_dy, uv_dx, rx >= ry);
+     let lod = log2(max(max(minor_len, major_len * 0.25), 1.0));
+-    var tex = textureSample(t_diffuse, s_diffuse, uv_flipped);
++    // Match the CPU isotropic footprint: max(length(dUV/dx), length(dUV/dy))
++    // in texels. Implicit GPU LOD is implementation-dependent and can choose
++    // different mip levels on moving, minified textures. Both samplers use the
++    // same minification and magnification filters, and missing levels clamp.
++    let isotropic_lod = log2(max(major_len, 1.0));
++    var tex = textureSampleLevel(t_diffuse, s_diffuse, uv_flipped, isotropic_lod);
+     if (u.retro.w > 0.5 && major_len > 1.0 && major_len > minor_len * 1.25) {
+         tex = (textureSampleLevel(t_diffuse, s_diffuse, uv_flipped + axis * -0.375, lod)
+              + textureSampleLevel(t_diffuse, s_diffuse, uv_flipped + axis * -0.125, lod)
