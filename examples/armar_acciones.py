@@ -50,3 +50,23 @@ for case in labels:
     converted = [f.quantize(palette=pal, dither=Image.Dither.NONE) for f in frames]
     converted[0].save(out / f'{case}.gif', save_all=True, append_images=converted[1:], duration=120, loop=0, optimize=True, disposal=1)
     print(case, 'png=', out / f'{case}-antes-despues.png', 'gif=', out / f'{case}.gif', 'frames=', len(indexes))
+
+# Magnify a fixed crop around the moving crate. Nearest-neighbour enlargement
+# exposes actual render pixels; it does not create interpolated texture detail.
+closeups = []
+for i in list(range(24)) + list(range(22, 0, -1)):
+    canvas = Image.new('RGB', (790, 252), '#141c25')
+    d = ImageDraw.Draw(canvas)
+    d.text((12, 7), 'TEXTURA EN MOVIMIENTO | recorte fijo ampliado 3x', font=font, fill='#f0f4f5')
+    for label, name, x in [('CPU', 'cpu', 4), ('GPU: llvmpipe (software)', 'gpu', 396)]:
+        d.text((x+8, 31), label, font=small, fill='#c6d9e8')
+        img = Image.open(source / f'objeto-{name}-{i:02}.png').convert('RGB')
+        crop = img.crop((220, 150, 350, 215)).resize((390, 195), Image.Resampling.NEAREST)
+        canvas.paste(crop, (x, 50))
+    closeups.append(canvas)
+pal = closeups[0].quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+converted = [f.quantize(palette=pal, dither=Image.Dither.NONE) for f in closeups]
+converted[0].save(out / 'objeto-detalle.gif', save_all=True, append_images=converted[1:], duration=120, loop=0, optimize=True, disposal=1)
+# APNG has full RGB frames; GIF's 256-colour palette is not a faithful pixel reference.
+closeups[0].save(out / 'objeto-detalle-apng.png', save_all=True, append_images=closeups[1:], duration=120, loop=0)
+print('detalle =', out / 'objeto-detalle.gif', 'APNG=', out / 'objeto-detalle-apng.png', 'frames=', len(closeups))

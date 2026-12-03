@@ -29,9 +29,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let fog = sombras_multiples_shared::fog();
     let retro = RetroSettings::default();
     let object_base = scene.objects[13].transform.m[3];
+    let object_base_z = scene.objects[13].transform.m[11];
     let initial_count = scene.objects.len();
     let mut added = scene.objects[11].clone();
+    // Visible screen-space overlap without intersecting volumes or coincident
+    // front faces: this demonstrates occlusion rather than z-fighting.
     added.transform.m[3] += 1.0;
+    added.transform.m[11] -= 1.6;
     let mut log = String::new();
     writeln!(log, "adapter={} resolution=384x288 fog=on shadows=two_192_pcf3 texture=mip_bilinear camera=fixed", gpu.adapter_info)?;
     writeln!(log, "case,frame,phase,object_x,objects,cpu_rendered,cpu_reused,gpu_rendered,gpu_reused,cpu_cache_diff_px,gpu_cache_diff_px,cpu_gpu_mean_rgb,cpu_gpu_max_rgb")?;
@@ -44,6 +48,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let phase = if case == "luz" { -1.4 + 2.8 * t } else { 0.0 };
             scene.objects[13].transform.m[3] =
                 object_base + if case == "objeto" { 1.2 * t } else { 0.0 };
+            // Bring the moving crate closer so its texture can be inspected.
+            scene.objects[13].transform.m[11] = if case == "objeto" { 0.3 } else { object_base_z };
             let wanted = case == "insertar" && i >= 12;
             if wanted && !present {
                 scene.objects.push(added.clone());
@@ -138,6 +144,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         assert_eq!(scene.objects.len(), initial_count);
         scene.objects[13].transform.m[3] = object_base;
+        scene.objects[13].transform.m[11] = object_base_z;
     }
     std::fs::write(out.join("resultados.csv"), &log)?;
     println!("{log}");

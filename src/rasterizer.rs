@@ -251,7 +251,15 @@ pub(crate) fn rasterize_band_with_mips(
                 let b2 = w2 * inv_area;
 
                 if b0 >= eps && b1 >= eps && b2 >= eps {
-                    let depth = b0 * v0.depth + b1 * v1.depth + b2 * v2.depth;
+                    // Use an anchored affine plane. The weights accumulated in
+                    // f32 need not sum to exactly one; multiplying all three by
+                    // an identical depth creates false differences between
+                    // coplanar fragments and visible z-fighting. Anchoring also
+                    // guarantees exact constant depth without a depth epsilon,
+                    // so genuinely closer surfaces still win.
+                    let depth = v0.depth
+                        + b1 * (v1.depth - v0.depth)
+                        + b2 * (v2.depth - v0.depth);
                     let idx = row_base + x as usize;
                     if depth < band[idx].depth {
                         let inv_w = b0 * v0.inv_w + b1 * v1.inv_w + b2 * v2.inv_w;
