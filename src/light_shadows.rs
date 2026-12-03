@@ -15,6 +15,25 @@ pub struct LightShadowSpec {
     pub darkness: f32,
 }
 
+/// An explicit, opt-in candidate for a lighter per-light shadow setup.
+/// Keeps only the first caller-prioritized map, at 128×128 with a single
+/// comparison sample (PCF 1). Other lights remain lit but cast no map-based
+/// shadow. This does not choose a backend, change texture quality, or guarantee
+/// a speedup. Original descriptors are not modified. The usual validation and
+/// cache invalidation requirements still apply. Not a 360° point-light shadow.
+pub fn lightweight_shadow_specs(specs: &[LightShadowSpec]) -> Vec<LightShadowSpec> {
+    specs
+        .iter()
+        .take(1)
+        .map(|s| LightShadowSpec {
+            width: 128,
+            height: 128,
+            pcf: 1,
+            ..*s
+        })
+        .collect()
+}
+
 /// CPU depth map plus its per-light projection.
 #[derive(Clone, Debug)]
 pub struct LightShadow {
