@@ -1,0 +1,146 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 3dcc9d1..18597ad 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -17,6 +17,8 @@ path = "src/main.rs"
+ [features]
+ default = ["software-render"]
+ software-render = []
++# Experimental coverage hypothesis; disabled by default, not a parity promise.
++experimental-coverage = []
+ gpu = ["dep:wgpu", "dep:bytemuck", "dep:pollster"]
+ audio = ["dep:cpal"]
+ network = []
+diff --git a/src/rasterizer.rs b/src/rasterizer.rs
+index 3644a26..b0d752c 100644
+--- a/src/rasterizer.rs
++++ b/src/rasterizer.rs
+@@ -69,6 +69,46 @@ fn edge(ax: f32, ay: f32, bx: f32, by: f32, cx: f32, cy: f32) -> f32 {
+     (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+ }
+ 
++// Isolated experimental coverage path. Uses integer 1/256-pixel edge tests;
++// existing f32 barycentrics still perform all depth/attribute interpolation.
++// Values beyond the conservative bound fall back to the original path to avoid
++// overflow. The experiment also affects CPU depth-only/shadow passes.
++#[cfg(feature = "experimental-coverage")]
++#[derive(Clone, Copy, Debug)]
++struct FixedCoverage {
++    vertices: [(i64, i64); 3],
++    inclusive: [bool; 3],
++    step: [i64; 3],
++}
++#[cfg(feature = "experimental-coverage")]
++impl FixedCoverage {
++    fn edge(a: (i64, i64), b: (i64, i64), p: (i64, i64)) -> i64 {
++        (b.0 - a.0) * (p.1 - a.1) - (b.1 - a.1) * (p.0 - a.0)
++    }
++    /// Err means unsupported coordinates (use baseline); None is a collapsed
++    /// quantized triangle (no coverage); Some is the experimental test.
++    fn new(points: [(f32, f32); 3], width: u32, y_end: u32) -> Result<Option<Self>, ()> {
++        const BOUND: f32 = 1_000_000.;
++        if width > 1_000_000 || y_end > 1_000_000 || points.iter().any(|&(x, y)| {
++            !x.is_finite() || !y.is_finite() || x.abs() > BOUND || y.abs() > BOUND
++        }) { return Err(()); }
++        let mut vertices = points.map(|(x,y)| (((x as f64)*256.).round_ties_even() as i64, ((y as f64)*256.).round_ties_even() as i64));
++        let area = Self::edge(vertices[0],vertices[1],vertices[2]);
++        if area == 0 { return Ok(None); }
++        if area < 0 { vertices.swap(1,2); }
++        let mut inclusive = [false;3]; let mut step = [0;3];
++        for i in 0..3 { let a=vertices[i];let b=vertices[(i+1)%3];let dx=b.0-a.0;let dy=b.1-a.1;
++            inclusive[i]=dy<0 || (dy==0 && dx>0);step[i]=-dy*256;
++        }
++        Ok(Some(Self {vertices,inclusive,step}))
++    }
++    fn row(self,x:i32,y:i32)->[i64;3] {
++        let p=(i64::from(x)*256+128,i64::from(y)*256+128);
++        std::array::from_fn(|i|Self::edge(self.vertices[i],self.vertices[(i+1)%3],p))
++    }
++    fn covers(self,w:[i64;3])->bool { (0..3).all(|i| w[i]>0 || (w[i]==0 && self.inclusive[i])) }
++}
++
+ /// Sample the shadow map with PCF for a given light-clip-space position.
+ #[inline]
+ pub(crate) fn shadow_factor(sc: &ShadowCtx, world_pos: Vec3) -> f32 {
+@@ -214,6 +254,14 @@ pub(crate) fn rasterize_band_with_mips(
+             continue;
+         }
+         let inv_area = 1.0 / area;
++        #[cfg(feature = "experimental-coverage")]
++        let fixed = match FixedCoverage::new(
++            [(v0.sx,v0.sy),(v1.sx,v1.sy),(v2.sx,v2.sy)], width, y0.saturating_add(band_rows as u32),
++        ) {
++            Ok(Some(grid)) => Some(grid),
++            Ok(None) => continue,
++            Err(()) => None,
++        };
+ 
+         let minx = v0.sx.min(v1.sx).min(v2.sx);
+         let maxx = v0.sx.max(v1.sx).max(v2.sx);
+@@ -244,13 +292,22 @@ pub(crate) fn rasterize_band_with_mips(
+             let mut w1 = edge(v2.sx, v2.sy, v0.sx, v0.sy, px0, py);
+             let mut w2 = edge(v0.sx, v0.sy, v1.sx, v1.sy, px0, py);
+             let row_base = ((y - y0 as i32) as usize) * row_w;
++            #[cfg(feature = "experimental-coverage")]
++            let mut fixed_w = fixed.map(|grid| grid.row(xmin, y));
+ 
+             for x in xmin..=xmax {
+                 let b0 = w0 * inv_area;
+                 let b1 = w1 * inv_area;
+                 let b2 = w2 * inv_area;
+ 
+-                if b0 >= eps && b1 >= eps && b2 >= eps {
++                #[cfg(feature = "experimental-coverage")]
++                let covered = match (fixed, fixed_w) {
++                    (Some(grid), Some(w)) => grid.covers(w),
++                    _ => b0 >= eps && b1 >= eps && b2 >= eps,
++                };
++                #[cfg(not(feature = "experimental-coverage"))]
++                let covered = b0 >= eps && b1 >= eps && b2 >= eps;
++                if covered {
+                     // Use an anchored affine plane. The weights accumulated in
+                     // f32 need not sum to exactly one; multiplying all three by
+                     // an identical depth creates false differences between
+@@ -425,6 +482,10 @@ pub(crate) fn rasterize_band_with_mips(
+                 w0 += step_x0;
+                 w1 += step_x1;
+                 w2 += step_x2;
++                #[cfg(feature = "experimental-coverage")]
++                if let (Some(grid), Some(ref mut w)) = (fixed, &mut fixed_w) {
++                    for i in 0..3 { w[i] += grid.step[i]; }
++                }
+             }
+         }
+     }
+diff --git a/tests/bordes_compartidos.rs b/tests/bordes_compartidos.rs
+index 60dc58a..0d83587 100644
+--- a/tests/bordes_compartidos.rs
++++ b/tests/bordes_compartidos.rs
+@@ -103,3 +103,27 @@ fn gpu_two_triangles_cover_interior_at_small_subpixel_shifts() {
+         );
+     }
+ }
++
++#[cfg(feature = "experimental-coverage")]
++#[test]
++fn experimental_shared_aligned_edge_has_one_owner_and_order_independent_color() {
++    let cpu = SoftwareBackend::new(64, 64);
++    let cam = camera();
++    let [a, b] = objects(0.);
++    let render = |s: &Scene| {
++        cpu.render_scene_with_effects(s, &cam, RetroSettings::default(), FogSettings::default())
++    };
++    let fa = render(&scene(vec![a.clone()]));
++    let fb = render(&scene(vec![b.clone()]));
++    let fab = render(&scene(vec![a.clone(), b.clone()]));
++    let fba = render(&scene(vec![b, a]));
++    for xy in 14..50 {
++        let i = (xy * 64 + xy) as usize;
++        assert_eq!(
++            usize::from(fa.pixels[i].depth < 1.) + usize::from(fb.pixels[i].depth < 1.),
++            1,
++            "edge at {xy}"
++        );
++        assert_eq!(fab.pixels[i].color, fba.pixels[i].color, "order at {xy}");
++    }
++}
