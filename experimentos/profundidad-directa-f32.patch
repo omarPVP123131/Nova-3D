@@ -1,0 +1,79 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 3dcc9d1..2f340fe 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -17,6 +17,8 @@ path = "src/main.rs"
+ [features]
+ default = ["software-render"]
+ software-render = []
++# Experimento de diagnóstico: NO activar en builds normales.
++experimental-direct-depth = []
+ gpu = ["dep:wgpu", "dep:bytemuck", "dep:pollster"]
+ audio = ["dep:cpal"]
+ network = []
+diff --git a/src/rasterizer.rs b/src/rasterizer.rs
+index 3644a26..562e3ec 100644
+--- a/src/rasterizer.rs
++++ b/src/rasterizer.rs
+@@ -257,9 +257,19 @@ pub(crate) fn rasterize_band_with_mips(
+                     // coplanar fragments and visible z-fighting. Anchoring also
+                     // guarantees exact constant depth without a depth epsilon,
+                     // so genuinely closer surfaces still win.
++                    #[cfg(not(feature = "experimental-direct-depth"))]
+                     let depth = v0.depth
+                         + b1 * (v1.depth - v0.depth)
+                         + b2 * (v2.depth - v0.depth);
++                    // Diagnostic only: depth edges re-evaluated at the sample;
++                    // coverage and all other attributes retain incremental weights.
++                    #[cfg(feature = "experimental-direct-depth")]
++                    let depth = {
++                        let px = x as f32 + 0.5;
++                        let d1 = edge(v2.sx, v2.sy, v0.sx, v0.sy, px, py) * inv_area;
++                        let d2 = edge(v0.sx, v0.sy, v1.sx, v1.sy, px, py) * inv_area;
++                        v0.depth + d1 * (v1.depth - v0.depth) + d2 * (v2.depth - v0.depth)
++                    };
+                     let idx = row_base + x as usize;
+                     if depth < band[idx].depth {
+                         let inv_w = b0 * v0.inv_w + b1 * v1.inv_w + b2 * v2.inv_w;
+diff --git a/tests/profundidad_directa_experimental.rs b/tests/profundidad_directa_experimental.rs
+new file mode 100644
+index 0000000..5353421
+--- /dev/null
++++ b/tests/profundidad_directa_experimental.rs
+@@ -0,0 +1,36 @@
++//! Regression for the isolated depth experiment, not a general parity proof.
++#![cfg(feature = "experimental-direct-depth")]
++#[path = "../examples/shadow_shared/mod.rs"]
++mod fixture;
++
++#[test]
++fn recalculo_directo_reproduce_tres_texels_aislados() {
++    let (mut scene, _) = fixture::scene();
++    let cam = fixture::light_camera(&mut scene, -1.1 + 2.2 * 5.0 / 11.0);
++    let map = fixture::cpu_shadow(&scene, &cam, 256);
++    for (x, y, expected) in [
++        (162, 94, 0.959156930_f32),
++        (161, 95, 0.958469093_f32),
++        (160, 96, 0.957780480_f32),
++    ] {
++        let got = map[y * 256 + x];
++        assert!((got - expected).abs() < 0.0000002, "{x},{y}: {got}");
++    }
++}
++
++#[cfg(feature = "gpu")]
++#[test]
++#[ignore = "requires Vulkan adapter; llvmpipe is software"]
++fn tres_texels_contra_mapa_gpu_real() {
++    let (mut scene, _) = fixture::scene();
++    let cam = fixture::light_camera(&mut scene, -1.1 + 2.2 * 5.0 / 11.0);
++    let cpu = fixture::cpu_shadow(&scene, &cam, 256);
++    let gpu = nova3d::gpu_backend::GpuBackend::new(256, 256).expect("GPU adapter");
++    gpu.render_shadow_map_on_gpu(&scene, cam.view_projection(), 256, 256, fixture::BIAS, 1, fixture::DARKNESS);
++    let gm = gpu.read_current_shadow_map().expect("GPU map");
++    for (x, y) in [(162, 94), (161, 95), (160, 96)] {
++        let i = y * 256 + x;
++        assert!(cpu[i] < 1.0 && gm[i] < 1.0);
++        assert!((cpu[i] - gm[i]).abs() < 0.000001, "{x},{y}: CPU {} GPU {}",cpu[i],gm[i]);
++    }
++}
