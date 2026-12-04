@@ -1,0 +1,102 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 3dcc9d1..c91746b 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -17,6 +17,8 @@ path = "src/main.rs"
+ [features]
+ default = ["software-render"]
+ software-render = []
++# Experimental: only depth edges reanchored every 16 pixels.
++experimental-depth-blocks = []
+ gpu = ["dep:wgpu", "dep:bytemuck", "dep:pollster"]
+ audio = ["dep:cpal"]
+ network = []
+diff --git a/src/rasterizer.rs b/src/rasterizer.rs
+index 3644a26..25f8489 100644
+--- a/src/rasterizer.rs
++++ b/src/rasterizer.rs
+@@ -244,8 +244,16 @@ pub(crate) fn rasterize_band_with_mips(
+             let mut w1 = edge(v2.sx, v2.sy, v0.sx, v0.sy, px0, py);
+             let mut w2 = edge(v0.sx, v0.sy, v1.sx, v1.sy, px0, py);
+             let row_base = ((y - y0 as i32) as usize) * row_w;
++            #[cfg(feature = "experimental-depth-blocks")]
++            let (mut depth_w1, mut depth_w2) = (w1, w2);
+ 
+             for x in xmin..=xmax {
++                #[cfg(feature = "experimental-depth-blocks")]
++                if (x - xmin) & 15 == 0 && x != xmin {
++                    let px = x as f32 + 0.5;
++                    depth_w1 = edge(v2.sx, v2.sy, v0.sx, v0.sy, px, py);
++                    depth_w2 = edge(v0.sx, v0.sy, v1.sx, v1.sy, px, py);
++                }
+                 let b0 = w0 * inv_area;
+                 let b1 = w1 * inv_area;
+                 let b2 = w2 * inv_area;
+@@ -257,9 +265,14 @@ pub(crate) fn rasterize_band_with_mips(
+                     // coplanar fragments and visible z-fighting. Anchoring also
+                     // guarantees exact constant depth without a depth epsilon,
+                     // so genuinely closer surfaces still win.
++                    #[cfg(not(feature = "experimental-depth-blocks"))]
+                     let depth = v0.depth
+                         + b1 * (v1.depth - v0.depth)
+                         + b2 * (v2.depth - v0.depth);
++                    #[cfg(feature = "experimental-depth-blocks")]
++                    let depth = v0.depth
++                        + (depth_w1 * inv_area) * (v1.depth - v0.depth)
++                        + (depth_w2 * inv_area) * (v2.depth - v0.depth);
+                     let idx = row_base + x as usize;
+                     if depth < band[idx].depth {
+                         let inv_w = b0 * v0.inv_w + b1 * v1.inv_w + b2 * v2.inv_w;
+@@ -425,6 +438,11 @@ pub(crate) fn rasterize_band_with_mips(
+                 w0 += step_x0;
+                 w1 += step_x1;
+                 w2 += step_x2;
++                #[cfg(feature = "experimental-depth-blocks")]
++                {
++                    depth_w1 += step_x1;
++                    depth_w2 += step_x2;
++                }
+             }
+         }
+     }
+diff --git a/tests/profundidad_bloques_experimental.rs b/tests/profundidad_bloques_experimental.rs
+new file mode 100644
+index 0000000..95e47e6
+--- /dev/null
++++ b/tests/profundidad_bloques_experimental.rs
+@@ -0,0 +1,35 @@
++//! Targeted regression for the temporary block-depth experiment only.
++#![cfg(feature = "experimental-depth-blocks")]
++#[path = "../examples/shadow_shared/mod.rs"]
++mod fixture;
++
++#[test]
++fn tres_texels_y_discrepancia_por_cobertura() {
++    let (mut scene, _) = fixture::scene();
++    let cam = fixture::light_camera(&mut scene, -1.1 + 2.2 * 5.0 / 11.0);
++    let map = fixture::cpu_shadow(&scene, &cam, 256);
++    for (x, y, expected) in [(162,94,0.959157050_f32),(161,95,0.958468974_f32),(160,96,0.957780480_f32)] {
++        assert!((map[y*256+x]-expected).abs()<0.0000003);
++    }
++    let cam = fixture::light_camera(&mut scene, -1.1 + 2.2 * 4.0 / 11.0);
++    let map = fixture::cpu_shadow(&scene, &cam, 128);
++    assert!((map[43*128+63]-0.965721607_f32).abs()<0.0000003);
++}
++
++#[cfg(feature="gpu")]
++#[test]
++#[ignore = "Vulkan adapter required; sampled GPU tolerance not universal"]
++fn tres_texels_y_borde_contra_mapa_gpu() {
++    let (mut scene, _) = fixture::scene();
++    let gpu = nova3d::gpu_backend::GpuBackend::new(256,256).expect("adapter");
++    for (frame, size, points) in [(5,256,vec![(162,94),(161,95),(160,96)]),(4,128,vec![(63,43)])] {
++        let cam=fixture::light_camera(&mut scene,-1.1+2.2*frame as f32/11.);
++        let cpu=fixture::cpu_shadow(&scene,&cam,size);
++        gpu.render_shadow_map_on_gpu(&scene,cam.view_projection(),size,size,fixture::BIAS,1,fixture::DARKNESS);
++        let map=gpu.read_current_shadow_map().expect("shadow map");
++        for (x,y) in points {
++            let i=(y*size+x) as usize; let d=(cpu[i]-map[i]).abs();
++            if size==256 {assert!(d<0.000001,"{x},{y}: {d}");} else {assert!(d>0.05,"expected unresolved coverage difference: {d}");}
++        }
++    }
++}
