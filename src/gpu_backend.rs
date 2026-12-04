@@ -2584,6 +2584,106 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             })
         }
 
+        /// Offscreen color and real depth from one main render, with fog and
+        /// retro color quantization. Both are copied in the same submission and
+        /// returned in one framebuffer; depth is normalized window depth (0 near,
+        /// 1 far/background), nonlinear for perspective, including material bias.
+        /// Alpha remains opaque as in the existing GPU color API.
+        ///
+        /// Allocates a temporary depth attachment and readback buffer and blocks
+        /// for the GPU; the ordinary color APIs and their placeholder depth are
+        /// unchanged. This does not capture external window views or the separate
+        /// chromatic/terror FX pass. Serialize renders and state changes on this
+        /// backend, whose offscreen color targets and uniforms are shared.
+        /// Mapping/channel errors are returned; other wgpu errors follow its
+        /// normal device error handling.
+        pub fn render_effects_with_depth(
+            &self,
+            scene: &Scene,
+            camera: &Camera,
+            settings: crate::retro_style::RetroSettings,
+            fog: crate::fog::FogSettings,
+        ) -> Result<Framebuffer, String> {
+            let settings = settings.normalized();
+            let uniforms = GpuFxUniforms {
+                params: [0.0; 4],
+                dims: [self.width as f32, self.height as f32, settings.color_bits as f32, if settings.dither {1.0} else {0.0}],
+            };
+            self.queue.write_buffer(&self.fx_uniform_buffer, 0, bytemuck::bytes_of(&uniforms));
+            let pipeline = self.fx_pipeline_for(TARGET_FORMAT);
+            self.with_main_pipelines(TARGET_FORMAT, |pipes| {
+                let extent = wgpu::Extent3d { width: self.width, height: self.height, depth_or_array_layers: 1 };
+                let depth = self.device.create_texture(&wgpu::TextureDescriptor {
+                    label: Some("Color and Depth Capture Texture"),
+                    size: extent, mip_level_count: 1, sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format: wgpu::TextureFormat::Depth32Float,
+                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+                    view_formats: &[],
+                });
+                let depth_view = depth.create_view(&wgpu::TextureViewDescriptor::default());
+                let mut encoder = self.encode_frame(scene, camera, &self.texture_view, &depth_view, pipes, settings, self.width, self.height, fog);
+                let bind_group = self.fx_bind_group_for(&self.texture_view);
+                {
+                    let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                        label: Some("Retro color pass (color and depth capture)"),
+                        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                            view: &self.fx_view, resolve_target: None,
+                            ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
+                        })],
+                        depth_stencil_attachment: None, timestamp_writes: None, occlusion_query_set: None,
+                    });
+                    pass.set_pipeline(&pipeline);
+                    pass.set_bind_group(0, &bind_group, &[]);
+                    pass.draw(0..3, 0..1);
+                }
+                // Separate planes inside one staging buffer; row pitch and the
+                // second plane's offset are both aligned to 256 bytes.
+                let row_bytes = u64::from(self.width) * 4;
+                let padded = (row_bytes + 255) & !255;
+                let plane_bytes = padded * u64::from(self.height);
+                let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("Color and Depth Readback Buffer"),
+                    size: plane_bytes * 2,
+                    usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+                    mapped_at_creation: false,
+                });
+                for (texture, aspect, offset) in [
+                    (&self.fx_texture, wgpu::TextureAspect::All, 0),
+                    (&depth, wgpu::TextureAspect::DepthOnly, plane_bytes),
+                ] {
+                    encoder.copy_texture_to_buffer(
+                        wgpu::ImageCopyTexture { texture, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect },
+                        wgpu::ImageCopyBuffer { buffer: &buffer, layout: wgpu::ImageDataLayout { offset, bytes_per_row: Some(padded as u32), rows_per_image: None } },
+                        extent,
+                    );
+                }
+                self.queue.submit(Some(encoder.finish()));
+                let slice = buffer.slice(..);
+                let (tx, rx) = std::sync::mpsc::channel();
+                slice.map_async(wgpu::MapMode::Read, move |result| { let _ = tx.send(result); });
+                self.device.poll(wgpu::Maintain::Wait);
+                rx.recv().map_err(|e| format!("color/depth readback channel: {e}"))?
+                    .map_err(|e| format!("color/depth readback mapping: {e}"))?;
+                let data = slice.get_mapped_range();
+                let mut frame = Framebuffer::new(self.width, self.height);
+                for y in 0..self.height as usize {
+                    let color_start = y * padded as usize;
+                    let depth_start = plane_bytes as usize + color_start;
+                    for x in 0..self.width as usize {
+                        let c = color_start + x * 4;
+                        let d = depth_start + x * 4;
+                        let pixel = &mut frame.pixels[y * self.width as usize + x];
+                        pixel.color = [data[c], data[c + 1], data[c + 2], 255];
+                        pixel.depth = f32::from_ne_bytes([data[d], data[d + 1], data[d + 2], data[d + 3]]);
+                    }
+                }
+                drop(data);
+                buffer.unmap();
+                Ok(frame)
+            })
+        }
+
         /// Elige el formato de superficie preferido: lineal primero (paridad
         /// visual con el camino offscreen, que no aplica curva sRGB).
         pub fn choose_surface_format(
