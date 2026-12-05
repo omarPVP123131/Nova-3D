@@ -31,6 +31,73 @@ impl InputCallback for Callback {
 const W: u32 = 320;
 const H: u32 = 240;
 
+// Opt-in only. Failure to open the default device never blocks the demo.
+struct DemoAudio {
+    #[cfg(feature = "audio")]
+    output: Option<nova3d::audio_out::AudioOutput>,
+    #[cfg(feature = "audio")]
+    cues: [Vec<f32>; 2],
+}
+impl DemoAudio {
+    fn new(requested: bool) -> Self {
+        #[cfg(feature = "audio")]
+        {
+            let output = if requested {
+                match nova3d::audio_out::AudioOutput::new() {
+                    Ok(device) => {
+                        println!(
+                            "audio=activo dispositivo={} tasa={} canales={}",
+                            device.device_name(),
+                            device.sample_rate(),
+                            device.channels()
+                        );
+                        Some(device)
+                    }
+                    Err(err) => {
+                        eprintln!("audio=no disponible ({err}); la demo continua en silencio");
+                        None
+                    }
+                }
+            } else {
+                println!("audio=desactivado (opcional: --audio)");
+                None
+            };
+            let cues = output
+                .as_ref()
+                .map(|x| {
+                    [
+                        demo::sonido::cue(x.sample_rate(), false),
+                        demo::sonido::cue(x.sample_rate(), true),
+                    ]
+                })
+                .unwrap_or_default();
+            Self { output, cues }
+        }
+        #[cfg(not(feature = "audio"))]
+        {
+            if requested {
+                eprintln!(
+                    "audio=no compilado; usar --features audio; la demo continua en silencio"
+                );
+            } else {
+                println!("audio=desactivado");
+            }
+            Self {}
+        }
+    }
+    fn interact(&self, activated: bool) {
+        #[cfg(feature = "audio")]
+        if let Some(out) = &self.output {
+            out.play(nova3d::audio::Channel::new(
+                self.cues[usize::from(activated)].clone(),
+            ));
+            println!("audio=sonido encolado estado={activated}");
+        }
+        #[cfg(not(feature = "audio"))]
+        let _ = activated;
+    }
+}
+
 enum Render {
     Cpu(SoftwareBackend),
     #[cfg(feature = "gpu")]
@@ -59,7 +126,9 @@ impl Render {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let gpu = args.iter().any(|x| x == "--gpu");
+    let audio_requested = args.iter().any(|x| x == "--audio");
     let auto = args.iter().any(|x| x == "--auto");
+    let auto_double = args.iter().any(|x| x == "--auto-double");
     let frames = args.iter().find_map(|x| {
         x.strip_prefix("--frames=")
             .and_then(|v| v.parse::<u64>().ok())
@@ -69,6 +138,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .find_map(|x| x.strip_prefix("--capture-dir=").map(PathBuf::from));
     if auto && frames.is_none() {
         return Err("--auto requires --frames=N".into());
+    }
+    if auto_double && !auto {
+        return Err("--auto-double requires --auto".into());
     }
     let renderer = if gpu {
         #[cfg(feature = "gpu")]
@@ -103,6 +175,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
     )?;
     window.set_target_fps(60);
+    let audio = DemoAudio::new(audio_requested);
     let events = Rc::new(KeyEvents::default());
     events.interact_armed.set(true);
     window.set_input_callback(Box::new(Callback(Rc::clone(&events))));
@@ -128,7 +201,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut input = demo::Controls::default();
         if auto {
             input.forward = if n < 130 { 1. } else { 0. };
-            input.interact = n == 130;
+            input.interact = n == 130 || (auto_double && n == 140);
         } else if window.is_active() {
             input.forward =
                 window.is_key_down(Key::W) as u8 as f32 - window.is_key_down(Key::S) as u8 as f32;
@@ -156,6 +229,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         if state.step(input, dt) {
             interactions += 1;
+            audio.interact(state.enabled);
             println!(
                 "interaction frame={n} enabled={} pos={:.3},{:.3}",
                 state.enabled, state.pos.x, state.pos.z
@@ -182,7 +256,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         if let Some(dir) = &captures {
             if n == 0
-                || (auto && (n == 129 || n == 130))
+                || (auto && (n == 129 || n == 130 || (auto_double && n == 140)))
                 || frames.map_or(false, |limit| n + 1 == limit)
             {
                 frame.save_png(dir.join(format!("frame-{n:04}.png")))?;
@@ -200,8 +274,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "frames={n} interactions={interactions} enabled={} position={:.4},{:.4} auto={auto}",
         state.enabled, state.pos.x, state.pos.z
     );
-    if auto && (n < 131 || interactions != 1 || !state.enabled) {
-        return Err("automatic scenario incomplete".into());
+    if auto {
+        let expected_interactions = if auto_double { 2 } else { 1 };
+        let min_frames = if auto_double { 141 } else { 131 };
+        if n < min_frames || interactions != expected_interactions || state.enabled == auto_double {
+            return Err("automatic scenario incomplete".into());
+        }
     }
     Ok(())
 }

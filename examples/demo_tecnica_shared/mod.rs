@@ -1,4 +1,6 @@
 //! Self-contained technical demo state, not production physics or game rules.
+#[allow(dead_code)] // The demo also compiles without the optional audio feature.
+pub mod sonido;
 use nova3d::math::Vec3;
 use nova3d::{primitives, Camera, Color, Light, Material, Object, Scene, Texture, Transform};
 
