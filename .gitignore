@@ -1,0 +1,34 @@
+# Rust build products
+/target/
+
+# Local diagnostics and generated captures
+/retro-output/
+/retro-cpu-gpu/
+/muestras-cpu-gpu/
+/salida-demo-*/
+/comparativa-cpu-gpu.png
+/ci_smoke.png
+/render.png
+*.log
+
+# Local configuration and credentials; ignored files are not removed from history.
+.env
+.env.*
+!.env.example
+.ssh/
+*.pem
+*.key
+*key*.txt
+id_*
+*token*.txt
+*.p12
+*.pfx
+*.keystore
+credentials.json
+credentials.toml
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
