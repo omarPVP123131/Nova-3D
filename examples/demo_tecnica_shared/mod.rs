@@ -1,6 +1,7 @@
-//! Self-contained technical demo state, not production physics or game rules.
+//! Technical demo state, not general-purpose physics or game rules.
 #[allow(dead_code)] // The demo also compiles without the optional audio feature.
 pub mod sonido;
+use nova3d::flat_controller::{walk_delta, FlatWorld};
 use nova3d::math::Vec3;
 use nova3d::{primitives, Camera, Color, Light, Material, Object, Scene, Texture, Transform};
 
@@ -9,6 +10,7 @@ const SPEED: f32 = 2.4;
 const TARGET: Vec3 = Vec3::new(0.0, 1.4, -3.72);
 // Crates in the room. Rectangle bounds match the rendered crate meshes.
 const BOXES: [[f32; 4]; 2] = [[-2.15, -1.05, -0.8, 0.3], [1.05, 2.15, -1.8, -0.7]];
+const CENTER_BOUNDS: [f32; 4] = [-3.72 + 1.0, 3.72 - 1.0, -3.72, 3.72];
 
 #[derive(Default, Clone, Copy)]
 pub struct Controls {
@@ -64,45 +66,18 @@ impl Demo {
         } else {
             0.
         };
-        let forward = input.forward.clamp(-1., 1.);
-        let right = input.right.clamp(-1., 1.);
-        let length = (forward * forward + right * right).sqrt().max(1.);
-        let f = nova3d::forward_dir(self.yaw, 0.);
-        let r = nova3d::right_dir(self.yaw);
-        let motion = (f * forward + r * right) * (SPEED * dt / length);
-        self.pos.x = sweep(self.pos.x, self.pos.z, motion.x, true);
-        self.pos.z = sweep(self.pos.z, self.pos.x, motion.z, false);
+        let world = FlatWorld::new(CENTER_BOUNDS, &BOXES, RADIUS).expect("valid demo world");
+        let motion = walk_delta(self.yaw, input.forward, input.right, SPEED, dt)
+            .expect("finite demo controls");
+        self.pos = world
+            .move_center(self.pos, motion)
+            .expect("valid demo position");
         if input.interact && self.can_interact() {
             self.enabled = !self.enabled;
             return true;
         }
         false
     }
-}
-// Axis-separated swept point vs expanded AABBs. This is intentionally a small
-// flat-room demo collider, not the engine's general physics system.
-fn sweep(start: f32, cross: f32, delta: f32, x_axis: bool) -> f32 {
-    let mut end = (start + delta).clamp(
-        -3.72 + if x_axis { 1.0 } else { 0.0 },
-        3.72 - if x_axis { 1.0 } else { 0.0 },
-    );
-    for b in BOXES {
-        let (lo, hi, clo, chi) = if x_axis {
-            (b[0], b[1], b[2], b[3])
-        } else {
-            (b[2], b[3], b[0], b[1])
-        };
-        if cross > clo - RADIUS && cross < chi + RADIUS {
-            let (lo, hi) = (lo - RADIUS, hi + RADIUS);
-            if delta > 0. && start <= lo && end > lo {
-                end = lo;
-            }
-            if delta < 0. && start >= hi && end < hi {
-                end = hi;
-            }
-        }
-    }
-    end
 }
 fn block(scene: &mut Scene, pos: Vec3, size: Vec3, color: Color) -> usize {
     let i = scene.objects.len();
