@@ -1,0 +1,48 @@
+# Demo técnica de Nova 3D — caminar e interactuar
+
+Ejemplo de integración del **motor**, no un juego terminado ni una dirección creativa aprobada. Sala procedural de prueba 320×240 (ventana 640×480, escala 2×), sin audio, sombras, niebla ni efecto retro especial. Cámara sin balanceo. Objetivo: moverse, verificar paredes/cajas, mirar al panel y activar/desactivar su color. Ruta CPU y ruta GPU con escena y lógica compartidas.
+
+## Ejecutar desde la carpeta del motor
+
+Requisitos: Rust y Cargo compatibles con `Cargo.lock`, compilador C y bibliotecas que requiera `minifb` en el sistema, sesión de escritorio gráfica; la primera compilación descarga dependencias. En equipos de 4 GB cerrar otras aplicaciones y usar compilación serial `-j1`. No requiere copiar ni alterar el repo de juego.
+
+```bash
+# CPU software, opción más simple para empezar
+cargo run --locked -j1 --release --example demo_tecnica_mvp
+
+# GPU compatible; se muestra el nombre, API y tipo de adaptador en la terminal
+cargo run --locked -j1 --release --features gpu --example demo_tecnica_mvp -- --gpu
+```
+
+El ejecutable se construye localmente; no se incluye un binario multiplataforma en este paquete. La compilación inicial puede tardar. Si GPU falla por falta de adaptador o driver, iniciar **manualmente** la variante CPU: no hay fallback automático. En GPU la escena se renderiza offscreen y se lee de vuelta a CPU antes de presentarse en `minifb`; esto simplifica la prueba pero puede ser lento y no representa el rendimiento de presentación GPU directa.
+
+Controles: **W/A/S/D** para caminar; **flechas** o **mantener clic izquierdo y arrastrar** para mirar; acercarse al panel y mirar hacia él hasta que la cruz se ponga verde; **E** cambia el panel amarillo/cian; **Escape** cierra. El título de la ventana muestra el estado. El juego sigue pausado: este panel es únicamente un control de prueba.
+
+Para una captura de diagnóstico reproducible, sin teclado físico:
+
+```bash
+cargo run --locked -j1 --release --example demo_tecnica_mvp -- --auto --frames=150 --capture-dir=salida-demo-cpu
+cargo run --locked -j1 --release --features gpu --example demo_tecnica_mvp -- --gpu --auto --frames=150 --capture-dir=salida-demo-gpu
+```
+
+`--auto` simula 1/60 s por paso, no mide velocidad real: camina 130 pasos, pulsa E y guarda cuadros inicial, 129, 130 y 149. Los cuadros 129 y 130 tienen la misma posición, antes y después de activar E. Las carpetas generadas no deben añadirse a Git sin revisión. Se puede reproducir la lámina de diagnóstico (requiere Python, Pillow y fuente DejaVu Sans) con `python3 examples/armar_demo_tecnica.py DIRECTORIO_DE_CAPTURAS SALIDA.png`; dicho directorio debe contener `salida-cpu` y `salida-gpu`.
+
+## Qué hace y qué no
+
+- Movimiento horizontal a 2.4 unidades/segundo, diagonal normalizada, sin salto; delta real limitado a 0.1 s para evitar saltos grandes. Ante pausas o frames muy lentos el tiempo excedente se descarta: no es todavía un bucle físico de paso fijo completo.
+- El contacto usa límites rectangulares y colisión 2D barrida por ejes contra dos cajas estáticas; permite deslizarse y no debe atravesar las paredes de esta sala. **Es una implementación específica de la demo**, no integra ni valida el sistema general de física/ECS del motor, mallas arbitrarias, pendientes, gravedad o objetos móviles.
+- E funciona por distancia y orientación, con una tecla de borde para no repetir cuando se mantiene pulsada. El callback acumula pulsaciones breves entre frames; entradas extremadamente rápidas o múltiples pulsaciones en un mismo frame pueden coalescer. Si se pierde el foco no se procesa movimiento ni interacción. El ratón mira mediante arrastre y no captura el cursor.
+- Ambas escenas se crean una sola vez; no se aplican los parches experimentales de cobertura ni profundidad. GPU y CPU comparten lógica, pero la demo no prueba todas las opciones gráficas ni exige imágenes bit a bit idénticas.
+- No hay sonido, selección automática de adaptador, menús, guardado, redimensionado, ni instalador. La experiencia final, la física reutilizable, la salida de audio real, el sistema de ventana robusto y la validación en los equipos siguen pendientes.
+
+## Evidencia y resultados
+
+Linux x86_64, Rust 1.100.1, `-j1`, 2 hilos Rayon, ventana virtual X11/Xvfb. GPU: `llvmpipe (LLVM 19.1.7) | Vulkan | Cpu`, **software**, no hardware físico. El recorrido automático mostró 150 frames en cada ruta, una interacción en el frame 130 y posición final x=0, z=−2.2. Esta es simulación determinista, no prueba de tiempo real ni de fps.
+
+Se inyectaron eventos X11 de teclado en ambas rutas: mantener W 2.4 s, pulsar E rápidamente (1 ms con xdotool) y Escape activó el panel exactamente una vez y cerró; mantener D 2 s terminó contra la pared x=2.72 sin atravesarla. Otra prueba mantuvo E 1.5 s en CPU y obtuvo una sola activación. Son entradas sintéticas en una ventana virtual: no validan teclado/ratón físico, foco/gestor de ventanas real, ni todas las plataformas. Una primera versión perdió una pulsación corta de E en GPU y Escape en CPU; se introdujo el callback de eventos y se repitieron exitosamente las pulsaciones cortas. La versión final se probó en ambas rutas; la prueba de mantener E se hizo antes del último cambio, que solo ajustó el guion de captura automática.
+
+Con fotogramas emparejados CPU/GPU, al inicio 13 de 76800 píxeles RGB difieren, máximo por canal 116/255; en los cuadros 129 y 130, 4 difieren por como máximo 1/255. No es garantía de paridad ni de compatibilidad con otra GPU. La lámina `../visualizaciones/demo-tecnica-mvp.png` contiene los cuadros reales, no imágenes generadas.
+
+Pruebas tras el cambio: CPU `cargo test --locked -j1` 342 aprobadas, 0 fallidas, 4 ignoradas; GPU `cargo test --locked -j1 --features gpu` 347/0/63; sin features por defecto 342/0/4. Tres GPU ignoradas seleccionadas de geometría/recorte pasaron. Cuatro tests nuevos específicos comprueban tiempo/diagonal, colisión y deslizamiento, distancia/orientación/alternancia de E y límite de delta; no hay tests de integración interactiva física. No se ejecutaron todas las ignoradas.
+
+**Conclusión:** paso práctico hacia un MVP, no certificación de motor listo. Falta probar una ventana real, control de entrada físico, sonido, rendimiento y memoria, uso prolongado y sistemas operativos y hardware objetivo (Mint/i3/4 GB, Windows/RTX y macOS). No se hizo push ni se tocó el repositorio del juego.
