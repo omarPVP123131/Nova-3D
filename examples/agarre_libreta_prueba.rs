@@ -191,18 +191,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let shift = -(1. - reveal) * (1. - reveal);
         for &(root, mid, end, fingertip, sign) in &chains {
             let start = worlds[end].transform_point(Vec3::ZERO);
-            let target = Vec3::new(sign * 0.24, 1.15 + shift * 0.32, 0.29);
+            let target = Vec3::new(sign * 0.24, 1.18 + shift * 0.32, 0.25);
             let blended = start * (1. - reveal) + target * reveal;
             let current_elbow = worlds[mid].transform_point(Vec3::ZERO);
             let desired_pole = Vec3::new(sign * 0.6, 0.96, 0.18);
             let pole = current_elbow * (1. - reveal) + desired_pole * reveal;
             let sol = apply_two_bone_ik(&parents, &mut worlds, root, mid, end, blended, pole)?;
             let actual = worlds[end].transform_point(Vec3::ZERO);
-            // Orient the palm toward the book; this is only a coarse aim, not
-            // finger contact or physically constrained grasping.
+            // Aim wrist-to-fingers predominantly forward, rather than upward.
+            // This does not solve palm twist, contact or a constrained grasp.
             let finger = worlds[fingertip].transform_point(Vec3::ZERO);
             let from = (finger - actual).normalize();
-            let desired = Vec3::new(-sign * 0.22, 0.97, 0.10).normalize();
+            let desired = Vec3::new(-sign * 0.12, 0.16, 0.98).normalize();
             let axis = from.cross(desired);
             let axis_len = axis.length();
             if axis_len > 1e-6 {
@@ -218,10 +218,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 }
             }
+            let finger_axis = (worlds[fingertip].transform_point(Vec3::ZERO) - actual).normalize();
+            let alignment = finger_axis.dot(desired);
+            if reveal > 0.999 && alignment < 0.999 {
+                return Err("finger direction did not reach forward target".into());
+            }
             println!(
-                "ik frame={i} side={sign} target_error={} clamped={}",
+                "ik frame={i} side={sign} target_error={} clamped={} reveal={reveal} finger_forward={} alignment={alignment}",
                 (actual - blended).length(),
-                sol.clamped
+                sol.clamped,
+                finger_axis.z,
             );
         }
         let mut scene = Scene::new();
