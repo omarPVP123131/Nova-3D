@@ -129,6 +129,8 @@ pub mod shader;
 pub mod shadow;
 pub mod showcase;
 pub mod skeletal;
+/// Experimental pose sampling; not yet connected to a model importer or renderer.
+pub mod animation_pose;
 pub mod sorting;
 pub mod spatial;
 pub mod static_batching;
