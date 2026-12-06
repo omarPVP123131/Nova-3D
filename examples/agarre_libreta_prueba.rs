@@ -37,7 +37,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         Ok(v)
     };
-    let grip_x = scalar("--grip-x=", 0.3295)?;
+    let grip_x = scalar("--grip-x=", 0.3255)?;
     let grip_y = scalar("--grip-y=", 1.18)?;
     let grip_z = scalar("--grip-z=", 0.184)?;
     let clearance = scalar("--clearance=", 0.10)?;
@@ -47,10 +47,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let thumb_lift = scalar("--thumb-lift=", 20.)?;
     let opposite_thumb_curl = scalar("--opposite-thumb-curl=", 20.)?;
     let opposite_thumb_lift = scalar("--opposite-thumb-lift=", 15.)?;
-    let finger_curl = scalar("--finger-curl=", 30.)?;
-    let middle_curl = scalar("--middle-curl=", finger_curl)?;
-    let ring_curl = scalar("--ring-curl=", finger_curl)?;
-    let pinky_curl = scalar("--pinky-curl=", finger_curl)?;
+    let finger_curl = scalar("--finger-curl=", 28.7)?;
+    let middle_curl = scalar("--middle-curl=", 30.)?;
+    let ring_curl = scalar("--ring-curl=", 30.)?;
+    let pinky_curl = scalar("--pinky-curl=", 30.)?;
     let opposite_offset = scalar("--opposite-offset=", -0.0018)?;
     // Opt-in OBJ export for exact triangle intersection tests in the
     // diagnostic. It does not alter rendered geometry or game assets.
