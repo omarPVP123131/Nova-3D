@@ -37,10 +37,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         Ok(v)
     };
-    let grip_x = scalar("--grip-x=", 0.30)?;
+    let grip_x = scalar("--grip-x=", 0.3295)?;
     let grip_y = scalar("--grip-y=", 1.18)?;
-    let grip_z = scalar("--grip-z=", 0.26)?;
+    let grip_z = scalar("--grip-z=", 0.184)?;
     let clearance = scalar("--clearance=", 0.10)?;
+    let thumb_curl = scalar("--thumb-curl=", 10.)?;
+    let thumb_bend = scalar("--thumb-bend=", 0.)?;
+    let thumb_spread = scalar("--thumb-spread=", 0.)?;
+    let thumb_lift = scalar("--thumb-lift=", 20.)?;
+    let opposite_thumb_curl = scalar("--opposite-thumb-curl=", 20.)?;
+    let opposite_thumb_lift = scalar("--opposite-thumb-lift=", 15.)?;
+    let finger_curl = scalar("--finger-curl=", 30.)?;
+    let middle_curl = scalar("--middle-curl=", finger_curl)?;
+    let ring_curl = scalar("--ring-curl=", finger_curl)?;
+    let pinky_curl = scalar("--pinky-curl=", finger_curl)?;
+    let opposite_offset = scalar("--opposite-offset=", -0.0018)?;
     // Opt-in OBJ export for exact triangle intersection tests in the
     // diagnostic. It does not alter rendered geometry or game assets.
     fn obj(path: &Path, parts: &[(Mesh, Mat4)]) -> Result<(), Box<dyn std::error::Error>> {
@@ -242,7 +253,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             // Move outward during the transition to avoid cutting across the book.
             // This is a fixed heuristic, not continuous collision detection.
             let target = Vec3::new(
-                sign * (grip_x + clearance * 4. * reveal * (1. - reveal)),
+                sign * (grip_x
+                    + if sign < 0. { opposite_offset } else { 0. }
+                    + clearance * 4. * reveal * (1. - reveal)),
                 grip_y + shift * 0.32,
                 grip_z,
             );
@@ -298,12 +311,100 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if reveal > 0.999 && alignment < 0.999 {
                 return Err("finger direction did not reach forward target".into());
             }
+            // Additional thumb swing, independent of the side-mirrored curl.
+            let thumb = find(if sign > 0. { 16 } else { 39 })?;
+            let pivot = worlds[thumb].transform_point(Vec3::ZERO);
+            let swing = Mat4::translation(pivot)
+                .mul_mat(
+                    &Quat::from_axis_angle(
+                        Vec3::new(1., 0., 0.),
+                        (if sign > 0. {
+                            thumb_lift
+                        } else {
+                            opposite_thumb_lift
+                        })
+                        .to_radians()
+                            * reveal,
+                    )
+                    .to_mat4(),
+                )
+                .mul_mat(&Mat4::translation(-pivot));
+            let mut subtree = vec![false; parents.len()];
+            for k in 0..parents.len() {
+                subtree[k] = k == thumb || parents[k].is_some_and(|p| subtree[p]);
+                if subtree[k] {
+                    worlds[k] = swing.mul_mat(&worlds[k]);
+                }
+            }
+            let spread = Mat4::translation(pivot)
+                .mul_mat(
+                    &Quat::from_axis_angle(
+                        Vec3::new(0., 0., 1.),
+                        sign * thumb_spread.to_radians() * reveal,
+                    )
+                    .to_mat4(),
+                )
+                .mul_mat(&Mat4::translation(-pivot));
+            for k in 0..parents.len() {
+                if subtree[k] {
+                    worlds[k] = spread.mul_mat(&worlds[k]);
+                }
+            }
+            // Experimental articulated finger posing around their own pivots.
+            // sign-dependent directions bring fingers toward the notebook edge.
+            for (bone, degrees) in if sign > 0. {
+                vec![
+                    (16, thumb_curl),
+                    (17, thumb_bend),
+                    (19, finger_curl),
+                    (20, middle_curl),
+                    (21, ring_curl),
+                    (22, pinky_curl),
+                ]
+            } else {
+                vec![
+                    (39, opposite_thumb_curl),
+                    (40, thumb_bend),
+                    (42, finger_curl),
+                    (43, middle_curl),
+                    (44, ring_curl),
+                    (45, pinky_curl),
+                ]
+            } {
+                let joint = find(bone)?;
+                let pivot = worlds[joint].transform_point(Vec3::ZERO);
+                let turn = Mat4::translation(pivot)
+                    .mul_mat(
+                        &Quat::from_axis_angle(
+                            Vec3::new(0., 1., 0.),
+                            -sign * degrees.to_radians() * reveal,
+                        )
+                        .to_mat4(),
+                    )
+                    .mul_mat(&Mat4::translation(-pivot));
+                let mut subtree = vec![false; parents.len()];
+                for k in 0..parents.len() {
+                    subtree[k] = k == joint || parents[k].is_some_and(|p| subtree[p]);
+                    if subtree[k] {
+                        worlds[k] = turn.mul_mat(&worlds[k]);
+                    }
+                }
+            }
             println!(
                 "ik frame={i} side={sign} target_error={} clamped={} reveal={reveal} finger_forward={} alignment={alignment} outward_delta={outward_delta}",
                 (actual - blended).length(),
                 sol.clamped,
                 finger_axis.z,
             );
+        }
+        if std::env::args().any(|a| a == "--bones") && i == frames / 2 {
+            for k in [
+                15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 38,
+                39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57,
+            ] {
+                let p = worlds[find(k)?].transform_point(Vec3::ZERO);
+                println!("bone {k} {} {} {}", p.x, p.y, p.z);
+            }
         }
         let mut scene = Scene::new();
         scene.background = Color::rgb(0.12, 0.13, 0.14);
