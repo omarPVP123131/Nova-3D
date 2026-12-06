@@ -410,6 +410,43 @@ impl Asset {
         )
         .map_err(str::to_owned)
     }
+    /// Crossfade local poses from two clips; times are supplied by the caller.
+    /// This is an experimental full-body blend, with no masks or root-motion handling.
+    pub fn blended_worlds(
+        &self,
+        first: usize,
+        first_time: f32,
+        second: usize,
+        second_time: f32,
+        weight: f32,
+    ) -> Result<Vec<Mat4>, String> {
+        let a = self
+            .clips
+            .get(first)
+            .ok_or("first clip index out of range")?;
+        let b = self
+            .clips
+            .get(second)
+            .ok_or("second clip index out of range")?;
+        if !first_time.is_finite()
+            || !second_time.is_finite()
+            || !weight.is_finite()
+            || !(0.0..=1.0).contains(&weight)
+        {
+            return Err("invalid blend time or weight".into());
+        }
+        let mut locals = Vec::with_capacity(self.nodes.len());
+        for ((node, ca), cb) in self.nodes.iter().zip(&a.channels).zip(&b.channels) {
+            let pa = ca.sample(node.local, first_time).map_err(str::to_owned)?;
+            let pb = cb.sample(node.local, second_time).map_err(str::to_owned)?;
+            locals.push(animation_pose::blend_local(pa, pb, weight).map_err(str::to_owned)?);
+        }
+        animation_pose::world_matrices(
+            &self.nodes.iter().map(|n| n.parent).collect::<Vec<_>>(),
+            &locals,
+        )
+        .map_err(str::to_owned)
+    }
     /// Build a mesh with positions and normals deformed on the CPU. The caller
     /// must apply `worlds[primitive.node]` when rendering. This is shared input
     /// for either renderer, not GPU skinning, and materials are not imported.
@@ -556,6 +593,22 @@ mod tests {
         );
         asset.skins[0].inverse_bind[0] = Mat4::scaling(0.0);
         assert!(asset.mesh(skinned, &world).is_err());
+    }
+    #[test]
+    fn two_clip_crossfade_endpoints_and_midpoint() {
+        let mut asset = parse_glb(FIXTURE).unwrap();
+        let mut other = asset.clips[0].clone();
+        let joint = asset.nodes.iter().position(|n| n.name == "joint").unwrap();
+        for k in &mut other.channels[joint].translation.as_mut().unwrap().keys {
+            k.value.x += 2.;
+        }
+        asset.clips.push(other);
+        for (weight, x) in [(0., 2.5), (0.5, 3.5), (1., 4.5)] {
+            let world = asset.blended_worlds(0, 0.5, 1, 0.5, weight).unwrap();
+            near(world[joint].transform_point(Vec3::ZERO).x, x);
+        }
+        assert!(asset.blended_worlds(0, 0., 1, 0., 1.1).is_err());
+        assert!(asset.blended_worlds(0, 0., 7, 0., 0.5).is_err());
     }
     #[test]
     fn malformed_data_is_rejected() {

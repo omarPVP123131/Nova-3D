@@ -159,6 +159,40 @@ impl NodeChannels {
         })
     }
 }
+/// Blend two local TRS poses. Weight must be finite and inside [0, 1].
+/// This does not decide animation state, loop timing or root motion.
+pub fn blend_local(a: LocalPose, b: LocalPose, weight: f32) -> Result<LocalPose, &'static str> {
+    if !weight.is_finite()
+        || !(0.0..=1.0).contains(&weight)
+        || !finite_vec(a.translation)
+        || !finite_vec(b.translation)
+        || !finite_vec(a.scale)
+        || !finite_vec(b.scale)
+        || !finite_quat(a.rotation)
+        || !finite_quat(b.rotation)
+    {
+        return Err("invalid blend poses or weight");
+    }
+    let rotation = Track {
+        keys: vec![
+            Key {
+                time: 0.,
+                value: a.rotation,
+            },
+            Key {
+                time: 1.,
+                value: b.rotation,
+            },
+        ],
+        interpolation: Interpolation::Linear,
+    }
+    .sample(weight)?;
+    Ok(LocalPose {
+        translation: a.translation * (1. - weight) + b.translation * weight,
+        rotation,
+        scale: a.scale * (1. - weight) + b.scale * weight,
+    })
+}
 /// Compute global node matrices. Parent indices must precede children.
 pub fn world_matrices(
     parents: &[Option<usize>],
@@ -386,5 +420,27 @@ mod tests {
             interpolation: Interpolation::Linear,
         };
         assert!(invalid.sample(0.).is_err());
+    }
+    #[test]
+    fn blend_local_interpolates_and_rejects_invalid_weights() {
+        let a = LocalPose::default();
+        let b = LocalPose {
+            translation: Vec3::new(2., 0., 0.),
+            rotation: Quat::from_axis_angle(Vec3::new(0., 0., 1.), std::f32::consts::FRAC_PI_2),
+            scale: Vec3::new(3., 1., 1.),
+        };
+        let mid = blend_local(a, b, 0.5).unwrap();
+        close(mid.translation.x, 1.);
+        close(mid.scale.x, 2.);
+        let p = mid
+            .rotation
+            .to_mat4()
+            .transform_point(Vec3::new(1., 0., 0.));
+        close(p.x, std::f32::consts::FRAC_1_SQRT_2);
+        close(p.y, std::f32::consts::FRAC_1_SQRT_2);
+        assert!(blend_local(a, b, -0.01).is_err());
+        assert!(blend_local(a, b, f32::NAN).is_err());
+        close(blend_local(a, b, 0.).unwrap().translation.x, 0.);
+        close(blend_local(a, b, 1.).unwrap().translation.x, 2.);
     }
 }
