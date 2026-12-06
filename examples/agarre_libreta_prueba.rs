@@ -218,13 +218,34 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 }
             }
+            // Rotate each hand around the view direction at the wrist: the
+            // right-hand image turns clockwise and the left counter-clockwise.
+            // Wrist positions stay fixed; the outward roll follows the reveal.
+            let before_roll = (worlds[fingertip].transform_point(Vec3::ZERO) - actual).normalize();
+            let view_forward = Vec3::new(0., -0.33, 0.32).normalize();
+            let roll_rotation =
+                Quat::from_axis_angle(view_forward, -sign * 25f32.to_radians() * reveal).to_mat4();
+            let roll = Mat4::translation(actual)
+                .mul_mat(&roll_rotation)
+                .mul_mat(&Mat4::translation(-actual));
+            let mut subtree = vec![false; parents.len()];
+            for k in 0..parents.len() {
+                subtree[k] = k == end || parents[k].is_some_and(|p| subtree[p]);
+                if subtree[k] {
+                    worlds[k] = roll.mul_mat(&worlds[k]);
+                }
+            }
             let finger_axis = (worlds[fingertip].transform_point(Vec3::ZERO) - actual).normalize();
-            let alignment = finger_axis.dot(desired);
+            let outward_delta = sign * (finger_axis.x - before_roll.x);
+            let alignment = finger_axis.dot(roll_rotation.transform_dir(desired).normalize());
+            if reveal > 0.999 && outward_delta <= 0.0 {
+                return Err("hand did not rotate outwards".into());
+            }
             if reveal > 0.999 && alignment < 0.999 {
                 return Err("finger direction did not reach forward target".into());
             }
             println!(
-                "ik frame={i} side={sign} target_error={} clamped={} reveal={reveal} finger_forward={} alignment={alignment}",
+                "ik frame={i} side={sign} target_error={} clamped={} reveal={reveal} finger_forward={} alignment={alignment} outward_delta={outward_delta}",
                 (actual - blended).length(),
                 sol.clamped,
                 finger_axis.z,
