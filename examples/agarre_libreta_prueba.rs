@@ -25,6 +25,41 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .find_map(|a| a.strip_prefix("--right-page=").map(str::to_owned))
         .ok_or("--right-page required")?;
     let first_person = std::env::args().any(|a| a == "--first-person");
+    let geometry = std::env::args().any(|a| a == "--geometry");
+    let scalar = |name: &str, default: f32| -> Result<f32, Box<dyn std::error::Error>> {
+        let value = std::env::args().find_map(|a| a.strip_prefix(name).map(str::to_owned));
+        let v = match value {
+            Some(v) => v.parse::<f32>()?,
+            None => default,
+        };
+        if !v.is_finite() {
+            return Err("nonfinite diagnostic parameter".into());
+        }
+        Ok(v)
+    };
+    let grip_x = scalar("--grip-x=", 0.30)?;
+    let grip_y = scalar("--grip-y=", 1.18)?;
+    let grip_z = scalar("--grip-z=", 0.26)?;
+    let clearance = scalar("--clearance=", 0.10)?;
+    // Opt-in OBJ export for exact triangle intersection tests in the
+    // diagnostic. It does not alter rendered geometry or game assets.
+    fn obj(path: &Path, parts: &[(Mesh, Mat4)]) -> Result<(), Box<dyn std::error::Error>> {
+        use std::io::Write;
+        let mut f = std::io::BufWriter::new(std::fs::File::create(path)?);
+        let mut offset = 1;
+        for (mesh, matrix) in parts {
+            for v in &mesh.vertices {
+                let p = matrix.transform_point(v.position);
+                writeln!(f, "v {} {} {}", p.x, p.y, p.z)?;
+            }
+            for t in mesh.indices.chunks_exact(3) {
+                writeln!(f, "f {} {} {}", t[0] + offset, t[1] + offset, t[2] + offset)?;
+            }
+            offset += mesh.vertices.len() as u32;
+        }
+        Ok(())
+    }
+
     let texture = |path: &str| -> Result<Texture, Box<dyn std::error::Error>> {
         let img = image::open(path)?.to_rgba8();
         let (w, h) = img.dimensions();
@@ -166,7 +201,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("recompile with gpu feature".into());
     }
     let renderer = Renderer::new(resolution, resolution);
-    let frames = if gpu { 8 } else { 29 };
+    let frames: usize =
+        match std::env::args().find_map(|a| a.strip_prefix("--samples=").map(str::to_owned)) {
+            Some(v) => v.parse()?,
+            None => {
+                if gpu {
+                    8
+                } else {
+                    29
+                }
+            }
+        };
+    if !(2..=240).contains(&frames) {
+        return Err("samples must be between 2 and 240".into());
+    }
     let parents: Vec<_> = asset.nodes.iter().map(|n| n.parent).collect();
     let find = |i: usize| -> Result<usize, Box<dyn std::error::Error>> {
         let name = format!("Bone.{i:03}_base_soldier1");
@@ -191,7 +239,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let shift = -(1. - reveal) * (1. - reveal);
         for &(root, mid, end, fingertip, sign) in &chains {
             let start = worlds[end].transform_point(Vec3::ZERO);
-            let target = Vec3::new(sign * 0.24, 1.18 + shift * 0.32, 0.25);
+            // Move outward during the transition to avoid cutting across the book.
+            // This is a fixed heuristic, not continuous collision detection.
+            let target = Vec3::new(
+                sign * (grip_x + clearance * 4. * reveal * (1. - reveal)),
+                grip_y + shift * 0.32,
+                grip_z,
+            );
             let blended = start * (1. - reveal) + target * reveal;
             let current_elbow = worlds[mid].transform_point(Vec3::ZERO);
             let desired_pole = Vec3::new(sign * 0.6, 0.96, 0.18);
@@ -260,6 +314,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             0.85,
         ));
         book(&mut scene, &pages, shift);
+        if geometry {
+            let pieces = [
+                (-0.75, 0.75, -0.065),
+                (-0.68, -0.013, -0.028),
+                (0.013, 0.68, -0.028),
+                (-0.66, -0.018, 0.),
+                (0.018, 0.66, 0.),
+            ];
+            let geo: Vec<_> = pieces
+                .iter()
+                .map(|&(a, b, c)| (surface(a, b, c, shift), Mat4::identity()))
+                .collect();
+            obj(&Path::new(&out).join(format!("libreta_{i:02}.obj")), &geo)?;
+        }
+        let mut hand_geometry = Vec::new();
         for (j, p) in asset.primitives.iter().enumerate() {
             if first_person {
                 let n = &asset.nodes[p.node].name;
@@ -268,6 +337,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
             let mut mesh = asset.mesh(j, &worlds)?;
+            if geometry && asset.nodes[p.node].name.starts_with("pol hand") {
+                hand_geometry.push((mesh.clone(), worlds[p.node]));
+            }
             // Only retain jacket triangles weighted to forearms in this diagnostic
             // view. This is NOT production first-person geometry; its cut is open.
             if first_person && asset.nodes[p.node].name.starts_with("pol jaket") {
@@ -307,6 +379,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .cloned()
                 .unwrap_or_else(|| Material::matte(Color::WHITE));
             scene.add_object(Object::new(mesh, mat).with_matrix(worlds[p.node]));
+        }
+        if geometry {
+            if hand_geometry.is_empty() {
+                return Err("hand geometry missing".into());
+            }
+            obj(
+                &Path::new(&out).join(format!("manos_{i:02}.obj")),
+                &hand_geometry,
+            )?;
         }
         #[cfg(feature = "gpu")]
         let fb = if let Some(b) = &backend {
