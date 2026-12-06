@@ -129,8 +129,10 @@ pub mod shader;
 pub mod shadow;
 pub mod showcase;
 pub mod skeletal;
-/// Experimental pose sampling; not yet connected to a model importer or renderer.
+/// Experimental pose sampling shared with the optional animated GLB importer.
 pub mod animation_pose;
+#[cfg(feature = "animated-gltf")]
+pub mod animated_gltf;
 pub mod sorting;
 pub mod spatial;
 pub mod static_batching;
