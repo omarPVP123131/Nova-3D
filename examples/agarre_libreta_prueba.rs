@@ -37,17 +37,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         Ok(v)
     };
-    let grip_x = scalar("--grip-x=", 0.3255)?;
+    let grip_x = scalar("--grip-x=", 0.3055)?;
     let grip_y = scalar("--grip-y=", 1.18)?;
     let grip_z = scalar("--grip-z=", 0.184)?;
     let clearance = scalar("--clearance=", 0.10)?;
     let thumb_curl = scalar("--thumb-curl=", 10.)?;
     let thumb_bend = scalar("--thumb-bend=", 0.)?;
     let thumb_spread = scalar("--thumb-spread=", 0.)?;
-    let thumb_lift = scalar("--thumb-lift=", 20.)?;
+    let thumb_lift = scalar("--thumb-lift=", 25.)?;
     let opposite_thumb_curl = scalar("--opposite-thumb-curl=", 20.)?;
-    let opposite_thumb_lift = scalar("--opposite-thumb-lift=", 15.)?;
-    let finger_curl = scalar("--finger-curl=", 28.7)?;
+    let opposite_thumb_lift = scalar("--opposite-thumb-lift=", 25.)?;
+    let finger_curl = scalar("--finger-curl=", 21.)?;
     let middle_curl = scalar("--middle-curl=", 30.)?;
     let ring_curl = scalar("--ring-curl=", 30.)?;
     let pinky_curl = scalar("--pinky-curl=", 30.)?;
