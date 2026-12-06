@@ -444,3 +444,175 @@ mod tests {
         close(blend_local(a, b, 1.).unwrap().translation.x, 2.);
     }
 }
+
+/// Apply positional two-bone IK directly to a sampled world-pose hierarchy.
+/// The three indices must form a direct root -> middle -> end chain. A rigid
+/// rotation is applied to every descendant, preserving the existing finger pose.
+/// The caller owns the space of `target` and `pole`; both must use the same
+/// world space as `worlds`. No wrist orientation, limits or collisions are solved.
+/// On error `worlds` remains unchanged.
+pub fn apply_two_bone_ik(
+    parents: &[Option<usize>],
+    worlds: &mut [Mat4],
+    root: usize,
+    middle: usize,
+    end: usize,
+    target: Vec3,
+    pole: Vec3,
+) -> Result<crate::ik::PoleSolution, &'static str> {
+    if parents.len() != worlds.len()
+        || root >= worlds.len()
+        || middle >= worlds.len()
+        || end >= worlds.len()
+        || parents[middle] != Some(root)
+        || parents[end] != Some(middle)
+    {
+        return Err("invalid IK hierarchy or chain");
+    }
+    for (i, p) in parents.iter().enumerate() {
+        if p.is_some_and(|j| j >= i) || worlds[i].m.iter().any(|v| !v.is_finite()) {
+            return Err("invalid hierarchy or world matrix");
+        }
+    }
+    let point = |m: &Mat4| m.transform_point(Vec3::ZERO);
+    let (r, m, e) = (
+        point(&worlds[root]),
+        point(&worlds[middle]),
+        point(&worlds[end]),
+    );
+    let solution = crate::ik::solve_two_bone_pole(r, m, e, target, pole)?;
+    fn align(a: Vec3, b: Vec3) -> Result<Mat4, &'static str> {
+        let al = a.length();
+        let bl = b.length();
+        if !al.is_finite() || !bl.is_finite() || al < 1e-6 || bl < 1e-6 {
+            return Err("invalid rotation direction");
+        }
+        let a = a * (1. / al);
+        let b = b * (1. / bl);
+        let dot = a.dot(b).clamp(-1., 1.);
+        let cross = a.cross(b);
+        let sin = cross.length();
+        if sin < 1e-7 && dot > 0. {
+            return Ok(Mat4::identity());
+        }
+        let axis = if sin < 1e-7 {
+            let basis = if a.x.abs() < 0.8 {
+                Vec3::RIGHT
+            } else {
+                Vec3::UP
+            };
+            a.cross(basis).normalize()
+        } else {
+            cross * (1. / sin)
+        };
+        Ok(Quat::from_axis_angle(axis, sin.atan2(dot)).to_mat4())
+    }
+    fn pivot(p: Vec3, r: Mat4) -> Mat4 {
+        Mat4::translation(p)
+            .mul_mat(&r)
+            .mul_mat(&Mat4::translation(-p))
+    }
+    fn descendants(parents: &[Option<usize>], root: usize) -> Vec<bool> {
+        let mut affected = vec![false; parents.len()];
+        affected[root] = true;
+        for i in root + 1..parents.len() {
+            affected[i] = parents[i].is_some_and(|p| affected[p]);
+        }
+        affected
+    }
+    let mut result = worlds.to_vec();
+    let a = pivot(r, align(m - r, solution.middle - r)?);
+    for (i, yes) in descendants(parents, root).iter().enumerate() {
+        if *yes {
+            result[i] = a.mul_mat(&result[i]);
+        }
+    }
+    let m2 = point(&result[middle]);
+    let e2 = point(&result[end]);
+    let b = pivot(m2, align(e2 - m2, solution.end - solution.middle)?);
+    for (i, yes) in descendants(parents, middle).iter().enumerate() {
+        if *yes {
+            result[i] = b.mul_mat(&result[i]);
+        }
+    }
+    if result.iter().any(|m| m.m.iter().any(|v| !v.is_finite())) {
+        return Err("nonfinite IK result");
+    }
+    worlds.copy_from_slice(&result);
+    Ok(solution)
+}
+
+#[cfg(test)]
+mod world_ik_tests {
+    use super::*;
+    #[test]
+    fn reaches_target_and_moves_only_chain_descendants() {
+        let parents = [None, Some(0), Some(1), Some(2), None];
+        let mut worlds = [
+            Mat4::translation(Vec3::ZERO),
+            Mat4::translation(Vec3::RIGHT),
+            Mat4::translation(Vec3::RIGHT * 2.),
+            Mat4::translation(Vec3::new(2.5, 0., 0.)),
+            Mat4::translation(Vec3::UP * 4.),
+        ];
+        let old = worlds[4];
+        let target = Vec3::new(1., 1., 0.);
+        let s = apply_two_bone_ik(
+            &parents,
+            &mut worlds,
+            0,
+            1,
+            2,
+            target,
+            Vec3::new(0., 0., 1.),
+        )
+        .unwrap();
+        assert!(!s.clamped);
+        assert!((worlds[2].transform_point(Vec3::ZERO) - target).length() < 1e-5);
+        assert!((worlds[1].transform_point(Vec3::ZERO) - s.middle).length() < 1e-5);
+        assert_eq!(worlds[4], old);
+        assert!(((worlds[3].transform_point(Vec3::ZERO) - target).length() - 0.5).abs() < 1e-5);
+    }
+    #[test]
+    fn current_target_and_elbow_leave_pose_unchanged() {
+        let p = [None, Some(0), Some(1)];
+        let mut w = [
+            Mat4::identity(),
+            Mat4::translation(Vec3::new(0.8, 0.6, 0.)),
+            Mat4::translation(Vec3::new(1.8, 0.6, 0.)),
+        ];
+        let before = w;
+        let end = w[2].transform_point(Vec3::ZERO);
+        let elbow = w[1].transform_point(Vec3::ZERO);
+        apply_two_bone_ik(&p, &mut w, 0, 1, 2, end, elbow).unwrap();
+        for (a, b) in w.iter().zip(before.iter()) {
+            assert!(a.m.iter().zip(b.m).all(|(x, y)| (x - y).abs() < 1e-5));
+        }
+    }
+    #[test]
+    fn invalid_input_does_not_mutate() {
+        let p = [None, Some(0), Some(1)];
+        let mut w = [
+            Mat4::identity(),
+            Mat4::translation(Vec3::RIGHT),
+            Mat4::translation(Vec3::RIGHT * 2.),
+        ];
+        let before = w;
+        assert!(apply_two_bone_ik(&p, &mut w, 0, 1, 2, Vec3::RIGHT, Vec3::RIGHT).is_err());
+        assert_eq!(w, before);
+        assert!(apply_two_bone_ik(&p, &mut w, 0, 2, 1, Vec3::UP, Vec3::RIGHT).is_err());
+        assert_eq!(w, before);
+    }
+    #[test]
+    fn antiparallel_and_clamped_target_stay_finite() {
+        let p = [None, Some(0), Some(1)];
+        let mut w = [
+            Mat4::identity(),
+            Mat4::translation(Vec3::RIGHT),
+            Mat4::translation(Vec3::RIGHT * 2.),
+        ];
+        let s = apply_two_bone_ik(&p, &mut w, 0, 1, 2, Vec3::new(-10., 0., 0.), Vec3::UP).unwrap();
+        assert!(s.clamped);
+        assert!((w[2].transform_point(Vec3::ZERO) - Vec3::new(-2., 0., 0.)).length() < 1e-4);
+    }
+}
