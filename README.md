@@ -11,10 +11,10 @@ An **optional GPU backend** (`gpu` feature) built on [wgpu](https://wgpu.rs) 22
 It is structured as a small game-engine-style library plus a demo binary.
 
 > **Texture API change:** textures now use shared copy-on-write pixels and
-> content revisions. See [`INFORME-RECURSOS-Y-VENTANA.md`](INFORME-RECURSOS-Y-VENTANA.md)
+> content revisions. See [`INFORME-RECURSOS-Y-VENTANA.md`](docs/informes/INFORME-RECURSOS-Y-VENTANA.md)
 > for migration, measurements, the experimental GPU-window example, and test limits.
-> Optional GPU mipmaps, tradeoffs, and measured limits: [`INFORME-MIPMAPS-CPU-GPU.md`](INFORME-MIPMAPS.md).
-> CPU-first legacy profile and performance results: [`INFORME-PERFIL-LEGACY.md`](INFORME-PERFIL-LEGACY.md).
+> Optional GPU mipmaps, tradeoffs, and measured limits: [`INFORME-MIPMAPS-CPU-GPU.md`](docs/informes/INFORME-MIPMAPS.md).
+> CPU-first legacy profile and performance results: [`INFORME-PERFIL-LEGACY.md`](docs/informes/INFORME-PERFIL-LEGACY.md).
 
 ---
 

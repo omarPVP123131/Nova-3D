@@ -6,6 +6,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Workspace de crates: `nova3d-math` (math, dual_quat, curves, easing, geom)
+  y `nova3d-audio` (audio, audio_wav, audio_out bajo feature `output`).
+  La API pública del crate `nova3d` se preserva con reexportaciones
+  (`pub use nova3d_math as math`), verificada con la batería completa
+  (362 tests) y el type-check de la demo con feature `gpu,audio`.
+- `LICENSE` (MIT, exigida por el manifiesto), `docs/` con arquitectura,
+  plan de crates, mejoras e índice; los 49 INFORME-*.md archivados en
+  `docs/informes/`.
+
 ### Core fixes — ECS and Arena
 - Fixed stale-entity `has`/`remove` operations incorrectly affecting components of recycled IDs.
 - Made `World::entities` private to ensure that component cleanup cannot be bypassed. Use `World::spawn_empty`, `World::spawn`, `World::despawn`, `World::entities()` and `World::is_alive` instead. **Breaking API change.**
