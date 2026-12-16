@@ -24,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`benchmarks/cpu-vertex-stage.log`).
 - Buffer de triángulos de la pasada pre-dimensionado con un conteo barato:
   elimina los realojos por duplicación de varios MB por frame.
+- Sincronización con GitHub: los dos historiales (local paralelo y
+  remoto con preparación de distribución pública) se reconciliaron con
+  un merge sin ancestro común, preservando ambos lados, y se empujó a
+  `main` (`6a553d5..807420a`).
 
 ### Core fixes — ECS and Arena
 - Fixed stale-entity `has`/`remove` operations incorrectly affecting components of recycled IDs.

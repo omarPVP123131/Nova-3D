@@ -3,13 +3,21 @@
 Hallazgos verificados sobre el código real (no especulación). Cada punto
 trae evidencia y acción. ✅ = resuelto en la rama `crates-workspace`.
 
-## 1. ☐ CRÍTICO — GitHub va 54 commits atrás del motor real
-`origin/main` = `6a553d5` (justo la revisión que fija la demo); el HEAD
-local `4cc5d0d` tiene **54 commits no empujados** (experimentos de manos
-de libreta incluidos). Todo el producto reciente vive en una sola copia
-local (ahora además respaldada en ZIP Drive verificado).
-**Acción**: push del propietario desde su máquina con credenciales; el
-sandbox no empuja (regla del proyecto) ni tiene llaves.
+## 1. ✅ RESUELTO — GitHub sincronizado (2026-11-29, push `807420a`)
+El push reveló que las dos historias NO compartían ancestro: la copia
+local era un historial paralelo reconstruido (misma raíz con distinto
+hash) y GitHub tenía 45 commits propios (preparación de distribución
+pública, demo técnica, auditorías). Integración sin destruir nada:
+merge `--allow-unrelated-histories` de la línea GitHub dentro de la
+local — gana la local en `src/`/manifests (línea avanzada: crates,
+optimización, CI evolucionado), se injerta lo valioso del remoto
+(THIRD-PARTY.md, tools/check_docs.py, docs/TESTING.md,
+docs/CONTROLADOR-PLANO.md, patrones de seguridad del .gitignore,
+política de cambios, requisitos de build), y los módulos viejos
+re-añadidos (src/math, src/audio*) se retiran porque viven en crates/.
+El pin `6a553d5` de la demo quedó como ancestro directo. Verificado:
+362 tests, gpu,audio, type-check de la demo. Empujado como
+fast-forward `6a553d5..807420a` (sin force-push).
 
 ## 2. ✅ Monolito de 112 módulos → workspace en crates
 Un solo crate con 123 archivos/19 mil líneas. Etapa 1 hecha
