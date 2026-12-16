@@ -1,0 +1,12 @@
+--- before (main 4cc5d0d+crates, sin deduplicación de vértice) ---
+scene=showcase        median_ms=9.522/8.127/8.607  hash=3e0c517efb50aa42
+scene=showcase_gouraud median_ms=4.752/4.792/7.456 hash=17beced5aa0ac874
+scene=geometry        median_ms=6.142/5.645/5.612  hash=6d3a5a40e4dec745
+--- after (vertex stage deduplicado + setup pre-dimensionado) ---
+scene=showcase        median_ms=8.344/8.285/8.275/8.199/8.884/9.168/8.279 hash=3e0c517efb50aa42
+scene=showcase_gouraud median_ms=4.091/4.017/4.108/3.873/3.824/4.483/3.870 hash=17beced5aa0ac874
+scene=geometry        median_ms=6.290/5.931/5.152/5.398/5.776/5.100/5.152 hash=6d3a5a40e4dec745
+--- veredicto (sandbox 2 GB, solo deltas relativas; 3+7 pasadas) ---
+gouraud: ~-19% (todas las pasadas nuevas bajo todas las base limpias)
+geometry: ~-7% | showcase: neutro dentro del ruido (8.1-9.5 en ambos)
+hashes idénticos en TODAS las corridas: paridad de píxeles bit-exacta.

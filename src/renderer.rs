@@ -6,10 +6,10 @@ use crate::clip::{clip_triangle, triangle_fully_inside, ClipVertex};
 use crate::color::Color;
 use crate::framebuffer::Framebuffer;
 use crate::material::{Material, ShadeMode};
-use nova3d_math::Vec4;
 use crate::rasterizer::{project, rasterize_band_with_mips, SetupTri, ShadowCtx};
 use crate::scene::Scene;
 use crate::shader::shade_lighting;
+use nova3d_math::{Vec3, Vec4};
 use rayon::prelude::*;
 
 /// The reference software (CPU) backend.
@@ -55,17 +55,46 @@ impl SoftwareBackend {
     }
     /// Render with shared retro settings (color pass runs after rasterization).
     /// For MSAA, the existing CPU snap grid is in supersampled pixels.
-    pub fn render_scene_with_retro(&self, scene: &Scene, camera: &Camera, settings: crate::retro_style::RetroSettings) -> Framebuffer {
+    pub fn render_scene_with_retro(
+        &self,
+        scene: &Scene,
+        camera: &Camera,
+        settings: crate::retro_style::RetroSettings,
+    ) -> Framebuffer {
         let settings = settings.normalized();
-        let mut frame = self.render_scene_with_snap_impl(scene, camera, settings.vertex_snap, true, crate::fog::FogSettings::default(), false, false, &[]);
+        let mut frame = self.render_scene_with_snap_impl(
+            scene,
+            camera,
+            settings.vertex_snap,
+            true,
+            crate::fog::FogSettings::default(),
+            false,
+            false,
+            &[],
+        );
         crate::retro_style::apply_color_settings(&mut frame, settings);
         frame
     }
     /// Shared fog and retro effects. Fog is applied per sample before CPU MSAA
     /// resolve and before retro color quantization; GPU currently uses 1 sample.
-    pub fn render_scene_with_effects(&self, scene: &Scene, camera: &Camera, settings: crate::retro_style::RetroSettings, fog: crate::fog::FogSettings) -> Framebuffer {
+    pub fn render_scene_with_effects(
+        &self,
+        scene: &Scene,
+        camera: &Camera,
+        settings: crate::retro_style::RetroSettings,
+        fog: crate::fog::FogSettings,
+    ) -> Framebuffer {
         let settings = settings.normalized();
-        let mut frame = self.render_scene_with_snap_impl(scene, camera, settings.vertex_snap, true, fog, false, false, &[]);
+        let mut frame = self.render_scene_with_snap_impl(
+            scene,
+            camera,
+            settings.vertex_snap,
+            true,
+            fog,
+            false,
+            false,
+            &[],
+        );
         crate::retro_style::apply_color_settings(&mut frame, settings);
         frame
     }
@@ -96,13 +125,24 @@ impl SoftwareBackend {
     }
     /// Explicit texture quality. Anisotropic 4x requires mipmaps and is opt-in.
     pub fn render_scene_with_texture_quality(
-        &self, scene: &Scene, camera: &Camera,
-        settings: crate::retro_style::RetroSettings, fog: crate::fog::FogSettings,
+        &self,
+        scene: &Scene,
+        camera: &Camera,
+        settings: crate::retro_style::RetroSettings,
+        fog: crate::fog::FogSettings,
         quality: crate::texture::TextureQuality,
     ) -> Framebuffer {
         let settings = settings.normalized();
-        let mut frame = self.render_scene_with_snap_impl(scene, camera, settings.vertex_snap,
-            true, fog, quality.mipmaps, quality.mipmaps && quality.anisotropic_4x, &[]);
+        let mut frame = self.render_scene_with_snap_impl(
+            scene,
+            camera,
+            settings.vertex_snap,
+            true,
+            fog,
+            quality.mipmaps,
+            quality.mipmaps && quality.anisotropic_4x,
+            &[],
+        );
         crate::retro_style::apply_color_settings(&mut frame, settings);
         frame
     }
@@ -136,13 +176,41 @@ impl SoftwareBackend {
     /// Render with optional screen-space vertex snapping, in internal pixels.
     /// Values outside 0.01–64 pixels (or non-finite) disable snapping. This is an artistic effect,
     /// not accurate PS1 emulation; it may create visible seams and jitter.
-    pub fn render_scene_with_vertex_snap(&self, scene: &Scene, camera: &Camera, snap: f32) -> Framebuffer {
-        self.render_scene_with_snap_impl(scene, camera, snap, false, crate::fog::FogSettings::default(), false, false, &[])
+    pub fn render_scene_with_vertex_snap(
+        &self,
+        scene: &Scene,
+        camera: &Camera,
+        snap: f32,
+    ) -> Framebuffer {
+        self.render_scene_with_snap_impl(
+            scene,
+            camera,
+            snap,
+            false,
+            crate::fog::FogSettings::default(),
+            false,
+            false,
+            &[],
+        )
     }
     // The shared settings API snaps before clipping to match the GPU vertex
     // stage. The old public method keeps its original after-clipping behavior.
-    fn render_scene_with_snap_impl(&self, scene: &Scene, camera: &Camera, snap: f32, before_clip: bool, fog: crate::fog::FogSettings, mipmaps: bool, anisotropic: bool, light_shadows: &[crate::light_shadows::LightShadow]) -> Framebuffer {
-        let snap = if snap.is_finite() && (0.01..=64.0).contains(&snap) { snap } else { 0.0 };
+    fn render_scene_with_snap_impl(
+        &self,
+        scene: &Scene,
+        camera: &Camera,
+        snap: f32,
+        before_clip: bool,
+        fog: crate::fog::FogSettings,
+        mipmaps: bool,
+        anisotropic: bool,
+        light_shadows: &[crate::light_shadows::LightShadow],
+    ) -> Framebuffer {
+        let snap = if snap.is_finite() && (0.01..=64.0).contains(&snap) {
+            snap
+        } else {
+            0.0
+        };
         let scale = self.msaa.max(1);
         let iw = self.width * scale;
         let ih = self.height * scale;
@@ -180,8 +248,20 @@ impl SoftwareBackend {
         let cam_pos = camera.position;
         let lights = &scene.lights;
 
-        let mut setup: Vec<SetupTri> = Vec::new();
-        let mut materials: Vec<&Material> = Vec::new();
+        // El buffer de triángulos se dimensiona de una vez: crecer por
+        // realojo duplicando un buffer de varios MB por frame cuesta
+        // memcpy repetido. El conteo es un pase barato; el recorte puede
+        // dividir triángulos (+12,5 % de margen) y el frustum culling
+        // hace que sobrar capacidad sea inofensivo.
+        let total_tris: usize = scene.objects.iter().map(|o| o.mesh.triangle_count()).sum();
+        let mut setup: Vec<SetupTri> = Vec::with_capacity(total_tris + total_tris / 8);
+        let mut materials: Vec<&Material> = Vec::with_capacity(scene.objects.len());
+        // Scratch del vertex stage deduplicado (se reutilizan las
+        // capacidades entre objetos dentro de la misma pasada).
+        let mut wp_cache: Vec<Vec3> = Vec::new();
+        let mut wn_cache: Vec<Vec3> = Vec::new();
+        let mut clip_cache: Vec<Vec4> = Vec::new();
+        let mut gcol_cache: Vec<Color> = Vec::new();
 
         for obj in &scene.objects {
             let model = obj.transform;
@@ -197,82 +277,119 @@ impl SoftwareBackend {
             let shade_mode = obj.material.shade_mode;
             // The depth-only renderer is used for shadow maps; camera overlay
             // offsets must never alter those maps or their cache contract.
-            let depth_bias = if self.mode == RenderMode::Depth { 0.0 } else { obj.material.normalized_depth_bias() };
+            let depth_bias = if self.mode == RenderMode::Depth {
+                0.0
+            } else {
+                obj.material.normalized_depth_bias()
+            };
+
+            // Vertex stage con deduplicación: en mallas indexadas el mismo
+            // vértice comparte muchos triángulos, y su posición de mundo,
+            // normal, coordenadas de clip y (en Gouraud) su color sombreado
+            // son funciones puras del índice — se calculan una vez por
+            // objeto cuando hay compartición y por esquina cuando no
+            // (sopa de triángulos). Mismas funciones con mismos inputs:
+            // resultados bit-idénticos; solo se elimina trabajo repetido.
+            let n_verts = obj.mesh.vertices.len();
+            let shared = n_verts < obj.mesh.triangle_count().saturating_mul(3);
+            let gouraud = shade_mode == ShadeMode::Gouraud;
+            if shared {
+                wp_cache.clear();
+                wn_cache.clear();
+                clip_cache.clear();
+                gcol_cache.clear();
+                wp_cache.resize(n_verts, Vec3::ZERO);
+                wn_cache.resize(n_verts, Vec3::ZERO);
+                clip_cache.resize(n_verts, Vec4::ZERO);
+                gcol_cache.resize(n_verts, Color::WHITE);
+                for (vi, v) in obj.mesh.vertices.iter().enumerate() {
+                    let wp = model.transform_point(v.position);
+                    let wn = normal_mat.transform_dir(v.normal).normalize();
+                    wp_cache[vi] = wp;
+                    wn_cache[vi] = wn;
+                    clip_cache[vi] = vp.transform_vec4(Vec4::from_vec3(wp, 1.0));
+                    if gouraud {
+                        gcol_cache[vi] = shade_lighting(
+                            wn,
+                            wp,
+                            (cam_pos - wp).normalize(),
+                            &obj.material,
+                            obj.material.albedo,
+                            lights,
+                        );
+                    }
+                }
+            }
+            // Valores por esquina con o sin caché, con la misma matemática.
+            let corner = |i: u32, v: &crate::mesh::Vertex| -> (Vec3, Vec3, Vec4, Color) {
+                if shared {
+                    (
+                        wp_cache[i as usize],
+                        wn_cache[i as usize],
+                        clip_cache[i as usize],
+                        gcol_cache[i as usize],
+                    )
+                } else {
+                    let wp = model.transform_point(v.position);
+                    let wn = normal_mat.transform_dir(v.normal).normalize();
+                    let clip = vp.transform_vec4(Vec4::from_vec3(wp, 1.0));
+                    let color = if gouraud {
+                        shade_lighting(
+                            wn,
+                            wp,
+                            (cam_pos - wp).normalize(),
+                            &obj.material,
+                            obj.material.albedo,
+                            lights,
+                        )
+                    } else {
+                        Color::WHITE
+                    };
+                    (wp, wn, clip, color)
+                }
+            };
 
             for (i0, i1, i2) in obj.mesh.triangles() {
-                let v0 = obj.mesh.vertices[i0 as usize];
-                let v1 = obj.mesh.vertices[i1 as usize];
-                let v2 = obj.mesh.vertices[i2 as usize];
+                let v0 = &obj.mesh.vertices[i0 as usize];
+                let v1 = &obj.mesh.vertices[i1 as usize];
+                let v2 = &obj.mesh.vertices[i2 as usize];
 
-                let wp0 = model.transform_point(v0.position);
-                let wp1 = model.transform_point(v1.position);
-                let wp2 = model.transform_point(v2.position);
-
-                let wn0 = normal_mat.transform_dir(v0.normal).normalize();
-                let wn1 = normal_mat.transform_dir(v1.normal).normalize();
-                let wn2 = normal_mat.transform_dir(v2.normal).normalize();
+                let (wp0, wn0, clip0, color0) = corner(i0, v0);
+                let (wp1, wn1, clip1, color1) = corner(i1, v1);
+                let (wp2, wn2, clip2, color2) = corner(i2, v2);
 
                 let flat_normal = (wp1 - wp0).cross(wp2 - wp0).normalize();
 
-                let gouraud = shade_mode == ShadeMode::Gouraud;
-                let color0 = if gouraud {
-                    shade_lighting(
-                        wn0,
-                        wp0,
-                        (cam_pos - wp0).normalize(),
-                        &obj.material,
-                        obj.material.albedo,
-                        lights,
-                    )
-                } else {
-                    Color::WHITE
-                };
-                let color1 = if gouraud {
-                    shade_lighting(
-                        wn1,
-                        wp1,
-                        (cam_pos - wp1).normalize(),
-                        &obj.material,
-                        obj.material.albedo,
-                        lights,
-                    )
-                } else {
-                    Color::WHITE
-                };
-                let color2 = if gouraud {
-                    shade_lighting(
-                        wn2,
-                        wp2,
-                        (cam_pos - wp2).normalize(),
-                        &obj.material,
-                        obj.material.albedo,
-                        lights,
-                    )
-                } else {
-                    Color::WHITE
-                };
-
-                let cv0 = snap_clip(ClipVertex {
-                    clip: vp.transform_vec4(Vec4::from_vec3(wp0, 1.0)),
-                    world_pos: wp0,
-                    normal: wn0,
-                    uv: v0.uv,
-                    color: color0,
-                }, depth_bias);
-                let cv1 = snap_clip(ClipVertex {
-                    clip: vp.transform_vec4(Vec4::from_vec3(wp1, 1.0)),
-                    world_pos: wp1,
-                    normal: wn1,
-                    uv: v1.uv,
-                    color: color1,
-                }, depth_bias);
-                let cv2 = snap_clip(ClipVertex {
-                    clip: vp.transform_vec4(Vec4::from_vec3(wp2, 1.0)),
-                    world_pos: wp2,
-                    normal: wn2,
-                    uv: v2.uv,
-                    color: color2,
-                }, depth_bias);
+                let cv0 = snap_clip(
+                    ClipVertex {
+                        clip: clip0,
+                        world_pos: wp0,
+                        normal: wn0,
+                        uv: v0.uv,
+                        color: color0,
+                    },
+                    depth_bias,
+                );
+                let cv1 = snap_clip(
+                    ClipVertex {
+                        clip: clip1,
+                        world_pos: wp1,
+                        normal: wn1,
+                        uv: v1.uv,
+                        color: color1,
+                    },
+                    depth_bias,
+                );
+                let cv2 = snap_clip(
+                    ClipVertex {
+                        clip: clip2,
+                        world_pos: wp2,
+                        normal: wn2,
+                        uv: v2.uv,
+                        color: color2,
+                    },
+                    depth_bias,
+                );
 
                 if triangle_fully_inside(&cv0, &cv1, &cv2) {
                     // Clipping would return these three vertices unchanged.
@@ -284,7 +401,9 @@ impl SoftwareBackend {
                     });
                 } else {
                     let polygon = clip_triangle(cv0, cv1, cv2);
-                    if polygon.len() < 3 { continue; }
+                    if polygon.len() < 3 {
+                        continue;
+                    }
                     let p0 = proj(&polygon[0]);
                     for k in 1..polygon.len() - 1 {
                         let pa = proj(&polygon[k]);
@@ -344,7 +463,11 @@ impl SoftwareBackend {
 
         let chunk = (iw * self.band_height) as usize;
         let mode = self.mode;
-        let sc_ref = if per_light.is_empty() { sc.as_ref() } else { None };
+        let sc_ref = if per_light.is_empty() {
+            sc.as_ref()
+        } else {
+            None
+        };
         fb.pixels
             .par_chunks_mut(chunk)
             .enumerate()
@@ -400,7 +523,9 @@ impl SoftwareBackend {
 }
 
 impl Backend for SoftwareBackend {
-    fn name(&self) -> &'static str { "software" }
+    fn name(&self) -> &'static str {
+        "software"
+    }
     fn render_scene(&self, scene: &Scene, camera: &Camera) -> Framebuffer {
         self.render_scene_with_vertex_snap(scene, camera, 0.0)
     }

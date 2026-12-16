@@ -76,3 +76,18 @@ paridad).
 - 362 tests, proptest incluido; 0 fallos tras la reorganización.
 - unsafe real: 0. TODO/FIXME/HACK: 1. CI con validación de shaders.
 - Paridad CPU/GPU verificada por capturas desde la demo.
+
+## 13. ✅ Vertex stage del renderizador CPU (optimización, 2026-11-29)
+Deduplicación por índice en `render_scene_with_snap_impl`: el mismo
+vértice compartido ya no se transforma/normaliza/proyecta/sombrea por
+cada triángulo que lo toca (4,8× redundancia en una esfera). Bit-exacto
+por construcción — hashes de píxeles idénticos en 21 corridas del arnés
+canónico. Gouraud −19 %, geometry −7 %, showcase neutro. Más el buffer
+de setup pre-dimensionado (sin realojos de MB por frame). Siguiente
+frontera medida: la preparación por triángulo en `rasterizer.rs`.
+
+## Directiva de flujo (2026-11-29)
+Todo se trabaja y comitea **directamente en `main`** (sin ramas): main
+siempre lo más actualizado. El push a GitHub sigue siendo del
+propietario.
+

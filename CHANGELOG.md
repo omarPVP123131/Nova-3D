@@ -16,6 +16,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   plan de crates, mejoras e índice; los 49 INFORME-*.md archivados en
   `docs/informes/`.
 
+### Performance
+- Vertex stage deduplicado en el renderizador CPU: en mallas indexadas,
+  posición de mundo, normal, clip y color Gouraud se calculan una vez por
+  vértice único en vez de por esquina de triángulo. Bit-exacto (hashes de
+  píxeles idénticos); gouraud −19 %, geometry −7 %, showcase neutro
+  (`benchmarks/cpu-vertex-stage.log`).
+- Buffer de triángulos de la pasada pre-dimensionado con un conteo barato:
+  elimina los realojos por duplicación de varios MB por frame.
+
 ### Core fixes — ECS and Arena
 - Fixed stale-entity `has`/`remove` operations incorrectly affecting components of recycled IDs.
 - Made `World::entities` private to ensure that component cleanup cannot be bypassed. Use `World::spawn_empty`, `World::spawn`, `World::despawn`, `World::entities()` and `World::is_alive` instead. **Breaking API change.**

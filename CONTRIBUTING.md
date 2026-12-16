@@ -6,7 +6,7 @@ Thanks for helping build Nova 3D! This engine is developed with a strict
 ## Workflow
 
 1. **Open an issue** describing the change (bug, feature, phase from `ROADMAP.md`).
-2. **Branch** from `main`.
+2. **Work directly on `main`** (directiva del propietario, 2026-11-29): sin ramas; main siempre lo más actualizado.
 3. **Implement** the change with tests (see _Testing_ below).
 4. **Verify locally** — all of these must pass:
 
