@@ -32,6 +32,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `nova3d-assets` (gltf/obj/animated_gltf/animation_pose/ik/joints/atlas/
   vfs) extraídos con reexportaciones que preservan la API; feature
   `animated-gltf` ahora vive en el crate de assets. Paridad de píxeles
+- Etapa 3 del workspace: `nova3d-ecs` (ecs/*, dep_graph,
+  dirty_transform, events, plugins, scheduler) con reexportaciones de
+  módulos enteros — cero cambios en consumidores. `hierarchy` permanece
+  en el facade (puente con `scene::Transform`); doctest de ecs corregido
+  a su propio crate; test de plugins con recurso local. 362 tests,
+  paridad de hashes, demo verde.
   verificada (hashes del arnés idénticos) y demo type-check verde.
 
 ### Core fixes — ECS and Arena

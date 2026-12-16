@@ -1578,6 +1578,7 @@ dependencies = [
  "nova3d-assets",
  "nova3d-audio",
  "nova3d-core",
+ "nova3d-ecs",
  "nova3d-math",
  "pollster",
  "proptest",
@@ -1608,6 +1609,13 @@ name = "nova3d-core"
 version = "0.1.0"
 dependencies = [
  "image",
+ "nova3d-math",
+]
+
+[[package]]
+name = "nova3d-ecs"
+version = "0.1.0"
+dependencies = [
  "nova3d-math",
 ]
 

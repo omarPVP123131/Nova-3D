@@ -5,7 +5,7 @@
 //! systems and a `Schedule`/`App`.
 //!
 //! ```no_run
-//! use nova3d::ecs::{App, World};
+//! use nova3d_ecs::ecs::{App, World}; // vía facade: `nova3d::ecs::…`
 //!
 //! // Components are any 'static + Send + Sync type — no macros needed.
 //! #[derive(Clone, Copy)]

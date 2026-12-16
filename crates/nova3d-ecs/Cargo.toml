@@ -1,0 +1,15 @@
+[package]
+name = "nova3d-ecs"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+authors = ["Nova 3D"]
+description = "ECS for Nova 3D — world, queries, systems, scheduling"
+license = "MIT"
+
+[lib]
+name = "nova3d_ecs"
+path = "src/lib.rs"
+
+[dependencies]
+nova3d-math = { path = "../nova3d-math" }

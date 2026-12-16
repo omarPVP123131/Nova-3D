@@ -1,7 +1,7 @@
 //! Plugin system (roadmap M8-113): modular bundles of systems/resources that
 //! register themselves into the [`App`].
 
-use crate::App;
+use crate::ecs::App;
 
 /// A plugin configures the app (registers systems, resources, ...).
 pub trait Plugin {
@@ -21,11 +21,15 @@ mod tests {
     use super::*;
     use crate::ecs::World;
 
+    // Recurso de prueba local: el test solo necesita algún tipo de
+    // recurso; antes usaba crate::Config (del facade) en el monolito.
+    struct DemoResource;
+
     struct CounterPlugin;
     impl Plugin for CounterPlugin {
         fn build(&self, app: &mut App) {
             app.add_system(|w: &mut World| {
-                let c = w.resource::<crate::Config>().is_some();
+                let c = w.resource::<DemoResource>().is_some();
                 let _ = c;
             });
         }

@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/nova3d-math", "crates/nova3d-audio", "crates/nova3d-core", "crates/nova3d-assets"]
+members = ["crates/nova3d-math", "crates/nova3d-audio", "crates/nova3d-core", "crates/nova3d-assets", "crates/nova3d-ecs"]
 resolver = "2"
 
 [package]
@@ -41,6 +41,7 @@ pollster = { version = "0.3", optional = true }
 nova3d-math = { path = "crates/nova3d-math" }
 nova3d-core = { path = "crates/nova3d-core" }
 nova3d-assets = { path = "crates/nova3d-assets" }
+nova3d-ecs = { path = "crates/nova3d-ecs" }
 nova3d-audio = { path = "crates/nova3d-audio" }
 
 [dev-dependencies]
