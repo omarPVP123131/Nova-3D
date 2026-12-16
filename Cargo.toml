@@ -6,6 +6,8 @@ resolver = "2"
 name = "nova3d"
 version = "0.1.0"
 edition = "2021"
+# `slice::as_chunks` (mesh.rs, texture.rs) exige 1.88.
+rust-version = "1.88"
 authors = ["Nova 3D"]
 description = "Nova 3D — a software (CPU) 3D rendering engine written in Rust"
 license = "MIT"
@@ -48,5 +50,14 @@ naga = { version = "22", features = ["wgsl-in"] }
 # Solo la demo de diagnóstico usa ZIP para entregar informe y capturas juntos.
 zip = { version = "2.4", default-features = false }
 
-# Los perfiles de compilación viven en el Cargo.toml de la RAÍZ del workspace
-# (ultrarendimiento compartido: fat LTO + codegen-units 1 + abort).
+# Ultrarendimiento para binarios finales: `cargo build --profile release-max`.
+
+# Perfil de ultrarendimiento opt-in para binarios finales del motor
+# (LTO fat + codegen-units 1 + abort), como documentaba el comentario
+# histórico; el perfil `release` diario se queda sin LTO para compilar
+# rápido y ser friendly con tests.
+[profile.release-max]
+inherits = "release"
+lto = "fat"
+codegen-units = 1
+panic = "abort"

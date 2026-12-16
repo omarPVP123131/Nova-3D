@@ -60,6 +60,8 @@ jobs:
         run: cargo test --locked --features gpu --lib --tests
       - name: Compile GPU window example
         run: cargo check --locked --features gpu --example gpu_window
+      - name: Compile with GPU and audio features
+        run: cargo check --locked --features gpu,audio --lib --tests
       - name: Validate WGSL without a GPU
         run: cargo run --locked --example wgsl_check
 

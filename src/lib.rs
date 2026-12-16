@@ -1,3 +1,4 @@
+#![deny(unsafe_code)]
 #![allow(clippy::needless_range_loop)]
 #![allow(clippy::only_used_in_recursion)]
 

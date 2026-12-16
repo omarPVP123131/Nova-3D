@@ -129,6 +129,9 @@ mod inner {
     }
 
     #[repr(C)]
+    // bytemuck genera `unsafe impl Pod` para este POD de vértices/uniforms;
+    // el derive comprueba la ausencia de padding en tiempo de compilación.
+    #[allow(unsafe_code)]
     #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
     pub struct GpuFxUniforms {
         pub params: [f32; 4],
@@ -226,6 +229,9 @@ mod inner {
     }
 
     #[repr(C)]
+    // bytemuck genera `unsafe impl Pod` para este POD de vértices/uniforms;
+    // el derive comprueba la ausencia de padding en tiempo de compilación.
+    #[allow(unsafe_code)]
     #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
     pub struct GpuShadowUniforms {
         /// VP de la luz SIN puente (transpuesta a column-major al subir).
@@ -281,6 +287,9 @@ mod inner {
     // ---- Vertex format (must match the WGSL VertexInput) ----
     /// 20 floats = 80 bytes, no padding.
     #[repr(C)]
+    // bytemuck genera `unsafe impl Pod` para este POD de vértices/uniforms;
+    // el derive comprueba la ausencia de padding en tiempo de compilación.
+    #[allow(unsafe_code)]
     #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
     pub struct GpuVertex {
         pub position: [f32; 3],
@@ -342,6 +351,9 @@ mod inner {
 
     // ---- Uniforms (must match the WGSL Uniforms struct) ----
     #[repr(C)]
+    // bytemuck genera `unsafe impl Pod` para este POD de vértices/uniforms;
+    // el derive comprueba la ausencia de padding en tiempo de compilación.
+    #[allow(unsafe_code)]
     #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
     pub struct GpuUniforms {
         pub view_proj: [[f32; 4]; 4],

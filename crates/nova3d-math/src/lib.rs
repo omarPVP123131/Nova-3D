@@ -2,6 +2,7 @@
 //! curvas, easing y geometría de intersección. Crate hoja sin
 //! dependencias internas del motor.
 
+#![deny(unsafe_code)]
 pub mod curves;
 pub mod dual_quat;
 pub mod easing;

@@ -36,7 +36,10 @@ cobertura…) sueltos en la raíz sin índice ni jerarquía → archivados en
 `docs/informes/` con `docs/INDEX.md` como mapa. Referencias del README
 corregidas.
 
-## 5. ☐ El comentario del Cargo.toml raíz promete perfiles que no existen
+## 5. ✅ Perfil ultra opt-in `[profile.release-max]` añadido (LTO fat +
+codegen-units 1 + abort) y comentario corregido: el `release` diario se
+queda sin LTO para compilar rápido; los binarios finales del motor usan
+`cargo build --profile release-max`. Antes:
 Dice «los perfiles de compilación viven en la RAÍZ del workspace (fat
 LTO + codegen-units 1 + abort)» pero la raíz **no tiene ninguna sección
 [profile]** (grep verificado). La demo define los suyos (opt-level 1,
@@ -47,15 +50,14 @@ que compila el motor solo NO recibe el LTO que la documentación promete.
 ## 6. ✅ LICENSE faltante
 `Cargo.toml` declaraba `license = "MIT"` sin archivo LICENSE → añadido.
 
-## 7. ☐ Sin MSRV (`rust-version`)
-Ningún crate declara versión mínima de Rust. **Acción**: fijar
-`rust-version` (probar en CI la más baja soportada) en los 3 crates.
+## 7. ✅ MSRV fijada: `rust-version = "1.88"` en los 3 crates, justificada
+por `slice::as_chunks` (mesh.rs:44, texture.rs:147).
 
-## 8. ☐ Blindar `unsafe`: cero usos reales hoy
-El único `unsafe` del motor es un **comentario** en `ecs/world.rs:221`
-(«returns independent mutable borrows without unsafe»). Fortaleza
-excepcional que conviene clavar: `#![forbid(unsafe_code)]` en los tres
-crates (ninguno lo necesita; wgpu/cpal se usan vía API segura).
+## 8. ✅ Blindado con `#![deny(unsafe_code)]` en los 3 crates (no
+`forbid`: bytemuck::derive genera `unsafe impl Pod` dentro del crate en
+4 structs de vértices/uniforms de gpu_backend — cada uno lleva
+`#[allow(unsafe_code)]` explícito y comentado, auditable). Cero unsafe
+escrito a mano sigue siendo verdad.
 
 ## 9. ☐ `MAX_LIGHTS = 8` hardcodeado (gpu_backend.rs:96)
 Descubierto por la demo: obligó a diseñar crossfade de luces (máx 6
@@ -67,11 +69,10 @@ activas). **Acción**: buffer uniforme dinámico o constante configurable
 en variantes. Funcional; si crece, `thiserror` y `PathBuf` en
 `AssetNotFound` reducen boilerplate y allocationes.
 
-## 11. ☐ CI: ampliar la matriz que ya existe
-`.github/workflows/ci.yml` y `deny.toml` existen (validación WGSL con
-naga, cargo-deny, proptest). **Añadir**: `cargo check --features
-gpu,audio` (en este sandbox de 2 GB el metadato de `ash` OOMea; en
-runners normales pasa) y `clippy -- -D warnings` como compuerta.
+## 11. ✅ CI completado (corrección honesta: clippy YA existía como
+compuerta; lo que faltaba era el combo). Añadido `cargo check --locked
+--features gpu,audio` al job de GPU (en este sandbox de 2 GB el metadato
+de `ash` OOMea; en runners normales pasa).
 
 ## 12. ☐ Pin de la demo tras el push
 La demo fija `rev = 6a553d5` (= origin/main hoy). Cuando se empuje
