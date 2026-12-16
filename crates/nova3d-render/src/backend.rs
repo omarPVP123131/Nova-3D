@@ -3,9 +3,9 @@
 //! rasterizer. The trait is the seam where a wgpu/GPU backend will plug in
 //! later without touching gameplay code.
 
-use crate::camera::Camera;
+use nova3d_scene::camera::Camera;
 use crate::framebuffer::Framebuffer;
-use crate::scene::Scene;
+use nova3d_scene::scene::Scene;
 
 /// What to write into each covered fragment.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

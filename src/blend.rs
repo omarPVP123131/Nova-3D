@@ -1,7 +1,7 @@
 //! Alpha blending (roadmap M2-24): composite a source framebuffer onto a
 //! destination using the over operator with per-pixel alpha.
 
-use crate::framebuffer::Framebuffer;
+use nova3d_render::framebuffer::Framebuffer;
 
 /// Blend `src` over `dst` in-place using the over operator (pre-multiplied
 /// alpha assumed from the source's alpha channel).

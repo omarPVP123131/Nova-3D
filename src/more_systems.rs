@@ -3,7 +3,7 @@
 //! tools, and optimization (M4-51/54, M9-121/130/136, M10-138/140/142/143/146/147,
 //! M11-151/152/153/160, M12-164/165/168).
 
-use crate::framebuffer::Framebuffer;
+use nova3d_render::framebuffer::Framebuffer;
 use nova3d_math::Vec3;
 
 // ===== NETWORKING (M9-136) =====
@@ -172,7 +172,7 @@ pub fn draw_list(fb: &mut Framebuffer, items: &[&str], x: i32, y: i32, color: [u
 
 /// Project a world position to screen for world-space UI placement.
 pub fn world_to_screen(world: Vec3, vp: &nova3d_math::Mat4, w: f32, h: f32) -> Option<(i32, i32)> {
-    crate::debug_lines::project(vp, world, w, h)
+    nova3d_render::debug_lines::project(vp, world, w, h)
 }
 
 // ===== ACCESSIBILITY (M10-147) =====
@@ -199,12 +199,12 @@ pub fn contrast_ratio(c1: [u8; 4], c2: [u8; 4]) -> f32 {
 // ===== SCENE EDITING (M11-151) =====
 
 /// Duplicate an object by cloning it at an offset.
-pub fn duplicate_object(obj: &crate::scene::Object, offset: Vec3) -> crate::scene::Object {
+pub fn duplicate_object(obj: &nova3d_scene::scene::Object, offset: Vec3) -> nova3d_scene::scene::Object {
     let mut t = obj.transform;
     t.m[3] += offset.x;
     t.m[7] += offset.y;
     t.m[11] += offset.z;
-    crate::scene::Object::new(obj.mesh.clone(), obj.material.clone()).with_matrix(t)
+    nova3d_scene::scene::Object::new(obj.mesh.clone(), obj.material.clone()).with_matrix(t)
 }
 
 // ===== ASSET BROWSER (M11-152) =====
@@ -388,7 +388,7 @@ mod tests {
     }
     #[test]
     fn decimate_reduces_indices() {
-        let mesh = crate::primitives::cube(1.0);
+        let mesh = nova3d_core::primitives::cube(1.0);
         let d = decimate_mesh(&mesh, 2);
         assert!(d.indices.len() < mesh.indices.len());
     }

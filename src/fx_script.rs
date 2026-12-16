@@ -1,15 +1,15 @@
 //! FX scripting (roadmap M9-134): trigger post-process effects from script commands.
 
-use crate::framebuffer::Framebuffer;
+use nova3d_render::framebuffer::Framebuffer;
 
 /// Apply a named post-process effect to `fb`.
 /// Supported: `"bloom"`, `"vignette"`, `"fog"`, `"tonemap"`, `"grayscale"`.
 pub fn apply_fx(fb: &mut Framebuffer, name: &str) {
     match name {
-        "bloom" => crate::postprocess::bloom(fb, 0.7, 0.5),
-        "vignette" => crate::postprocess::vignette(fb, 0.5),
-        "fog" => crate::postprocess::fog(fb, crate::Color::rgb(0.5, 0.6, 0.7), 3.0),
-        "tonemap" => crate::color_space::tonemap_aces(fb),
+        "bloom" => nova3d_render::postprocess::bloom(fb, 0.7, 0.5),
+        "vignette" => nova3d_render::postprocess::vignette(fb, 0.5),
+        "fog" => nova3d_render::postprocess::fog(fb, crate::Color::rgb(0.5, 0.6, 0.7), 3.0),
+        "tonemap" => nova3d_render::color_space::tonemap_aces(fb),
         "grayscale" => {
             for p in &mut fb.pixels {
                 let lum = (0.299 * p.color[0] as f32

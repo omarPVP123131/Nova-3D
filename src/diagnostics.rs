@@ -7,7 +7,7 @@
 //! - [`Profile`] times pipeline stages headlessly (roadmap M8-115).
 
 use crate::ecs::World;
-use crate::framebuffer::Framebuffer;
+use nova3d_render::framebuffer::Framebuffer;
 use std::collections::HashSet;
 use std::time::Instant;
 

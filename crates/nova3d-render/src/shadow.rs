@@ -93,7 +93,7 @@ pub fn apply_shadows(
 mod tests {
     use super::*;
     use nova3d_math::Vec3;
-    use crate::primitives;
+    use nova3d_core::primitives;
     use crate::{Camera, Material, Object, Renderer, Scene, Transform};
 
     #[test]

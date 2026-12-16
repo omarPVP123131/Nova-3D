@@ -1580,6 +1580,8 @@ dependencies = [
  "nova3d-core",
  "nova3d-ecs",
  "nova3d-math",
+ "nova3d-render",
+ "nova3d-scene",
  "pollster",
  "proptest",
  "rayon",
@@ -1622,6 +1624,25 @@ dependencies = [
 [[package]]
 name = "nova3d-math"
 version = "0.1.0"
+
+[[package]]
+name = "nova3d-render"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "nova3d-core",
+ "nova3d-math",
+ "nova3d-scene",
+ "rayon",
+]
+
+[[package]]
+name = "nova3d-scene"
+version = "0.1.0"
+dependencies = [
+ "nova3d-core",
+ "nova3d-math",
+]
 
 [[package]]
 name = "num-bigint"

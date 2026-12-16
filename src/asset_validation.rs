@@ -47,7 +47,7 @@ pub fn validate_mesh(mesh: &Mesh) -> ValidationReport {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::primitives;
+    use nova3d_core::primitives;
 
     #[test]
     fn valid_cube_passes() {

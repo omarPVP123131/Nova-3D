@@ -1,13 +1,13 @@
 //! The renderer: runs the whole pipeline and writes a [`Framebuffer`].
 
 use crate::backend::{Backend, RenderMode};
-use crate::camera::Camera;
+use nova3d_scene::camera::Camera;
 use crate::clip::{clip_triangle, triangle_fully_inside, ClipVertex};
 use nova3d_core::color::Color;
 use crate::framebuffer::Framebuffer;
 use nova3d_core::material::{Material, ShadeMode};
 use crate::rasterizer::{project, rasterize_band_with_mips, SetupTri, ShadowCtx};
-use crate::scene::Scene;
+use nova3d_scene::scene::Scene;
 use crate::shader::shade_lighting;
 use nova3d_math::{Vec3, Vec4};
 use rayon::prelude::*;

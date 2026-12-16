@@ -4,5 +4,6 @@
 
 pub mod color;
 pub mod material;
+pub mod primitives;
 pub mod mesh;
 pub mod texture;

@@ -16,8 +16,8 @@
 use nova3d_core::color::Color;
 use nova3d_core::material::Material;
 use nova3d_math::{Quat, Vec3};
-use crate::primitives;
-use crate::scene::{Object, Scene, Transform};
+use nova3d_core::primitives;
+use nova3d_scene::scene::{Object, Scene, Transform};
 
 /// Configuración del personaje.
 #[derive(Clone, Copy, Debug)]
@@ -298,7 +298,7 @@ mod tests {
     /// Posición (traslación) de la matriz de un objeto. En el motor las
     /// matrices son row-major con M·v → la traslación vive en la columna 4
     /// (índices 3, 7, 11), NO en la fila w (12-14) que es de la perspectiva.
-    fn pos(o: &crate::scene::Object) -> Vec3 {
+    fn pos(o: &nova3d_scene::scene::Object) -> Vec3 {
         Vec3::new(o.transform.m[3], o.transform.m[7], o.transform.m[11])
     }
 

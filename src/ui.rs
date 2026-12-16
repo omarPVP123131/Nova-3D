@@ -1,7 +1,7 @@
 //! Immediate-mode UI (roadmap M10-137): draw widgets (rectangles, text labels)
 //! directly into a framebuffer with a simple stacking cursor.
 
-use crate::framebuffer::Framebuffer;
+use nova3d_render::framebuffer::Framebuffer;
 use crate::text;
 
 pub struct Ui {

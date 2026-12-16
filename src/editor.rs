@@ -2,7 +2,7 @@
 //! inspection without a GUI window.
 
 use crate::ecs::World;
-use crate::scene::Scene;
+use nova3d_scene::scene::Scene;
 
 /// Produce a textual summary of a scene.
 pub fn inspect_scene(scene: &Scene) -> String {

@@ -38,9 +38,18 @@ pub use nova3d_assets::{animation_pose, atlas, gltf, ik, joints, obj, vfs};
 #[cfg(feature = "animated-gltf")]
 pub use nova3d_assets::animated_gltf;
 
+// --- Crates extraídos (etapa 4): reexportados con la misma forma pública. ---
+pub use nova3d_core::primitives;
+pub use nova3d_scene::{camera, light, scene};
+pub use nova3d_render::{
+    anisotropic, backend, budget, clip, color_space, culling, debug_lines,
+    fog, framebuffer, hdr, instancing, light_shadows, lod, picking,
+    pipeline_extras, pool, postprocess, quality, r2t, rasterizer,
+    render_extras, renderer, retro_style, shadow, shader, sorting,
+};
+
 pub mod actions;
 pub mod ai;
-pub mod anisotropic;
 pub mod arena;
 pub mod asset_extras;
 pub mod asset_validation;
@@ -50,18 +59,11 @@ pub use nova3d_audio::audio;
 #[cfg(feature = "audio")]
 pub use nova3d_audio::audio_out;
 pub use nova3d_audio::audio_wav;
-pub mod backend;
 pub mod blend;
-pub mod budget;
-pub mod camera;
 pub mod character;
-pub mod clip;
-pub mod color_space;
 pub mod config;
-pub mod culling;
 pub use nova3d_math::curves;
 pub mod cvars;
-pub mod debug_lines;
 pub mod dedup;
 // --- Crates extraídos (etapa 3): reexportados con la misma forma pública. ---
 pub use nova3d_ecs::{dep_graph, dirty_transform, ecs, events, plugins, scheduler};
@@ -72,9 +74,7 @@ pub use nova3d_math::easing;
 pub mod editor;
 pub mod errors;
 pub mod final_systems;
-pub mod framebuffer;
 pub mod flat_controller;
-pub mod fog;
 pub mod framegraph;
 pub mod fx_script;
 pub mod game;
@@ -83,13 +83,8 @@ pub use nova3d_math::geom;
 pub mod gizmo;
 pub mod gpu_backend;
 pub mod hardening;
-pub mod hdr;
 pub mod hierarchy;
 pub mod i18n;
-pub mod instancing;
-pub mod light;
-pub mod light_shadows;
-pub mod lod;
 pub mod logging;
 pub mod macros;
 pub use nova3d_math as math;
@@ -103,32 +98,17 @@ pub mod particles;
 pub mod pathfinding;
 pub mod perf_ci;
 pub mod physics;
-pub mod picking;
-pub mod pipeline_extras;
-pub mod pool;
-pub mod postprocess;
 pub mod prefab;
-pub mod primitives;
 pub mod procgen;
 pub mod town;
 pub mod procedural;
-pub mod quality;
-pub mod r2t;
-pub mod rasterizer;
-pub mod render_extras;
-pub mod retro_style;
-pub mod renderer;
 pub mod scaffold;
-pub mod scene;
 pub mod scene_extras;
 pub mod scene_fsm;
 pub mod scripting;
 pub mod serialize;
-pub mod shader;
-pub mod shadow;
 pub mod showcase;
 pub mod skeletal;
-pub mod sorting;
 pub mod spatial;
 pub mod static_batching;
 pub mod strategy;
@@ -183,10 +163,10 @@ pub use world_render::{render_world, scene_from_world, SceneObject};
 #[cfg(test)]
 mod unit_tests {
     use super::*;
-    use crate::clip::{clip_triangle, ClipVertex};
+    use nova3d_render::clip::{clip_triangle, ClipVertex};
     use nova3d_math::{Mat4, Quat, Vec2, Vec3, Vec4};
-    use crate::rasterizer::project;
-    use crate::shader::shade_lighting;
+    use nova3d_render::rasterizer::project;
+    use nova3d_render::shader::shade_lighting;
     use nova3d_core::texture::{FilterMode, Texture};
     use crate::{obj, primitives};
     use proptest::prelude::*;

@@ -35,7 +35,7 @@ impl MenuNav {
     }
 
     /// Render the menu into a framebuffer via the bitmap text renderer.
-    pub fn draw(&self, fb: &mut crate::framebuffer::Framebuffer, x: i32, y: i32) {
+    pub fn draw(&self, fb: &mut nova3d_render::framebuffer::Framebuffer, x: i32, y: i32) {
         for (i, item) in self.items.iter().enumerate() {
             let prefix = if i == self.selected { ">" } else { " " };
             let label = format!("{prefix} {}", item);

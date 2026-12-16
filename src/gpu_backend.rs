@@ -76,11 +76,11 @@
 
 #[cfg(feature = "gpu")]
 mod inner {
-    use crate::backend::Backend;
-    use crate::camera::Camera;
-    use crate::framebuffer::Framebuffer;
+    use nova3d_render::backend::Backend;
+    use nova3d_scene::camera::Camera;
+    use nova3d_render::framebuffer::Framebuffer;
     use nova3d_math::Mat4;
-    use crate::scene::Scene;
+    use nova3d_scene::scene::Scene;
     use nova3d_core::texture::{FilterMode, Texture};
     use std::collections::{HashMap, HashSet};
     use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
@@ -261,7 +261,7 @@ mod inner {
     }
 
     struct GpuLightShadowCache {
-        geometry: crate::light_shadows::GeometrySnapshot,
+        geometry: nova3d_render::light_shadows::GeometrySnapshot,
         static_epoch: u64,
         entries: Vec<(usize, ShadowState)>,
     }
@@ -1641,9 +1641,9 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
         pub fn set_per_light_shadows(
             &self,
             scene: &Scene,
-            maps: &[crate::light_shadows::LightShadow],
+            maps: &[nova3d_render::light_shadows::LightShadow],
         ) -> Result<(), &'static str> {
-            crate::light_shadows::validate(scene, maps)?;
+            nova3d_render::light_shadows::validate(scene, maps)?;
             let max = self.device.limits().max_texture_dimension_2d;
             if maps.iter().any(|m| m.width > max || m.height > max) {
                 return Err("shadow map exceeds GPU texture limits");
@@ -1668,9 +1668,9 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
         pub fn render_per_light_shadow_maps_on_gpu(
             &self,
             scene: &Scene,
-            maps: &[crate::light_shadows::LightShadowSpec],
+            maps: &[nova3d_render::light_shadows::LightShadowSpec],
         ) -> Result<(), &'static str> {
-            crate::light_shadows::validate_specs(scene, maps)?;
+            nova3d_render::light_shadows::validate_specs(scene, maps)?;
             let max = self.device.limits().max_texture_dimension_2d;
             if maps.iter().any(|m| m.width > max || m.height > max) {
                 return Err("shadow map exceeds GPU texture limits");
@@ -1702,10 +1702,10 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
         pub fn update_per_light_shadow_maps_cached(
             &self,
             scene: &Scene,
-            specs: &[crate::light_shadows::LightShadowSpec],
-        ) -> Result<crate::light_shadows::ShadowUpdateStats, &'static str> {
-            use crate::light_shadows::{same_projection, GeometrySnapshot, ShadowUpdateStats};
-            crate::light_shadows::validate_specs(scene, specs)?;
+            specs: &[nova3d_render::light_shadows::LightShadowSpec],
+        ) -> Result<nova3d_render::light_shadows::ShadowUpdateStats, &'static str> {
+            use nova3d_render::light_shadows::{same_projection, GeometrySnapshot, ShadowUpdateStats};
+            nova3d_render::light_shadows::validate_specs(scene, specs)?;
             let max = self.device.limits().max_texture_dimension_2d;
             if specs.iter().any(|m| m.width > max || m.height > max) {
                 return Err("shadow map exceeds GPU texture limits");
@@ -2335,7 +2335,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             format: wgpu::TextureFormat,
         ) {
             self.with_main_pipelines(format, |pipes| {
-                let encoder = self.encode_frame(scene, camera, color, depth, pipes, crate::retro_style::RetroSettings::default(), self.width, self.height, crate::fog::FogSettings::default());
+                let encoder = self.encode_frame(scene, camera, color, depth, pipes, nova3d_render::retro_style::RetroSettings::default(), self.width, self.height, nova3d_render::fog::FogSettings::default());
                 self.queue.submit(Some(encoder.finish()));
             });
         }
@@ -2432,7 +2432,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 
             self.with_main_pipelines(TARGET_FORMAT, |pipes| {
                 let mut encoder =
-                    self.encode_frame(scene, camera, scene_color, depth, pipes, crate::retro_style::RetroSettings::default(), width, height, crate::fog::FogSettings::default());
+                    self.encode_frame(scene, camera, scene_color, depth, pipes, nova3d_render::retro_style::RetroSettings::default(), width, height, nova3d_render::fog::FogSettings::default());
                 let bind_group = self.fx_bind_group_for(scene_color);
                 {
                     let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -2482,7 +2482,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 
             self.with_main_pipelines(TARGET_FORMAT, |pipes| {
                 let mut encoder =
-                    self.encode_frame(scene, camera, &self.texture_view, &self.depth_view, pipes, crate::retro_style::RetroSettings::default(), self.width, self.height, crate::fog::FogSettings::default());
+                    self.encode_frame(scene, camera, &self.texture_view, &self.depth_view, pipes, nova3d_render::retro_style::RetroSettings::default(), self.width, self.height, nova3d_render::fog::FogSettings::default());
 
                 // Fullscreen pass: textura de escena → efectos.
                 {
@@ -2520,9 +2520,9 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             &self, scene: &Scene, camera: &Camera,
             scene_color: &wgpu::TextureView, depth: &wgpu::TextureView,
             out: &wgpu::TextureView, out_format: wgpu::TextureFormat,
-            width: u32, height: u32, settings: crate::retro_style::RetroSettings,
+            width: u32, height: u32, settings: nova3d_render::retro_style::RetroSettings,
         ) -> Result<(), String> {
-            self.render_effects_to_views(scene, camera, scene_color, depth, out, out_format, width, height, settings, crate::fog::FogSettings::default())
+            self.render_effects_to_views(scene, camera, scene_color, depth, out, out_format, width, height, settings, nova3d_render::fog::FogSettings::default())
         }
 
         /// Render shared distance fog + retro to distinct views without readback.
@@ -2531,8 +2531,8 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             &self, scene: &Scene, camera: &Camera,
             scene_color: &wgpu::TextureView, depth: &wgpu::TextureView,
             out: &wgpu::TextureView, out_format: wgpu::TextureFormat,
-            width: u32, height: u32, settings: crate::retro_style::RetroSettings,
-            fog: crate::fog::FogSettings,
+            width: u32, height: u32, settings: nova3d_render::retro_style::RetroSettings,
+            fog: nova3d_render::fog::FogSettings,
         ) -> Result<(), String> {
             if width == 0 || height == 0 { return Err("retro target dimensions must be nonzero".into()); }
             if !matches!(out_format, wgpu::TextureFormat::Rgba8Unorm | wgpu::TextureFormat::Bgra8Unorm) {
@@ -2565,13 +2565,13 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 
         /// Offscreen retro render and synchronous readback. GPU alpha/depth
         /// retain the existing backend limitations (opaque / placeholder depth).
-        pub fn render_with_retro(&self, scene: &Scene, camera: &Camera, settings: crate::retro_style::RetroSettings) -> Framebuffer {
-            self.render_with_effects(scene, camera, settings, crate::fog::FogSettings::default())
+        pub fn render_with_retro(&self, scene: &Scene, camera: &Camera, settings: nova3d_render::retro_style::RetroSettings) -> Framebuffer {
+            self.render_with_effects(scene, camera, settings, nova3d_render::fog::FogSettings::default())
         }
 
         /// Offscreen fog + retro render, with synchronous RGBA readback.
         /// The returned depth still has the legacy placeholder value.
-        pub fn render_with_effects(&self, scene: &Scene, camera: &Camera, settings: crate::retro_style::RetroSettings, fog: crate::fog::FogSettings) -> Framebuffer {
+        pub fn render_with_effects(&self, scene: &Scene, camera: &Camera, settings: nova3d_render::retro_style::RetroSettings, fog: nova3d_render::fog::FogSettings) -> Framebuffer {
             let settings = settings.normalized();
             let uniforms = GpuFxUniforms { params: [0.0; 4], dims: [self.width as f32, self.height as f32, settings.color_bits as f32, if settings.dither {1.0} else {0.0}] };
             self.queue.write_buffer(&self.fx_uniform_buffer, 0, bytemuck::bytes_of(&uniforms));
@@ -2613,8 +2613,8 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             &self,
             scene: &Scene,
             camera: &Camera,
-            settings: crate::retro_style::RetroSettings,
-            fog: crate::fog::FogSettings,
+            settings: nova3d_render::retro_style::RetroSettings,
+            fog: nova3d_render::fog::FogSettings,
         ) -> Result<Framebuffer, String> {
             let settings = settings.normalized();
             let uniforms = GpuFxUniforms {
@@ -2753,7 +2753,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                     &self.texture_view,
                     &self.depth_view,
                     pipes,
-                    crate::retro_style::RetroSettings::default(), self.width, self.height, crate::fog::FogSettings::default(),
+                    nova3d_render::retro_style::RetroSettings::default(), self.width, self.height, nova3d_render::fog::FogSettings::default(),
                 );
                 self.readback_texture(scene, &self.texture, encoder)
             })
@@ -2780,7 +2780,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             &self,
             scene: &Scene,
             camera: &Camera,
-            settings: crate::retro_style::RetroSettings,
+            settings: nova3d_render::retro_style::RetroSettings,
         ) -> Result<Vec<f32>, String> {
             self.with_main_pipelines(TARGET_FORMAT, |pipes| {
                 // Separate attachment: the existing depth target and render path
@@ -2797,7 +2797,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                 let mut encoder = self.encode_frame(
                     scene, camera, &self.texture_view, &depth_view, pipes,
                     settings.normalized(), self.width, self.height,
-                    crate::fog::FogSettings::default(),
+                    nova3d_render::fog::FogSettings::default(),
                 );
                 let row_bytes = u64::from(self.width) * 4;
                 let padded = (row_bytes + 255) & !255;
@@ -2851,10 +2851,10 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             color: &wgpu::TextureView,
             depth: &wgpu::TextureView,
             pipelines: &MainPipelines,
-            retro: crate::retro_style::RetroSettings,
+            retro: nova3d_render::retro_style::RetroSettings,
             target_width: u32,
             target_height: u32,
-            fog: crate::fog::FogSettings,
+            fog: nova3d_render::fog::FogSettings,
         ) -> wgpu::CommandEncoder {
             // Prune resources no longer referenced by the current scene.
             let active: HashSet<(u64, FilterMode)> = scene.objects.iter().map(|object| {
@@ -2886,7 +2886,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                 if scene.lights.len() <= MAX_LIGHTS
                     && maps.iter().all(|(i, _)| {
                         *i < scene.lights.len()
-                            && !matches!(scene.lights[*i], crate::light::Light::Ambient { .. })
+                            && !matches!(scene.lights[*i], nova3d_scene::light::Light::Ambient { .. })
                     })
                 {
                     maps.clone()
@@ -2957,11 +2957,11 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 
             for (i, light) in scene.lights.iter().enumerate().take(MAX_LIGHTS) {
                 match light {
-                    crate::light::Light::Ambient { color, intensity } => {
+                    nova3d_scene::light::Light::Ambient { color, intensity } => {
                         uniforms.light_dirs[i] = [0.0, 0.0, 0.0, *intensity];
                         uniforms.light_colors[i] = [color.r, color.g, color.b, 0.0];
                     }
-                    crate::light::Light::Directional {
+                    nova3d_scene::light::Light::Directional {
                         direction,
                         color,
                         intensity,
@@ -2970,7 +2970,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                             [direction.x, direction.y, direction.z, *intensity];
                         uniforms.light_colors[i] = [color.r, color.g, color.b, 1.0];
                     }
-                    crate::light::Light::Point {
+                    nova3d_scene::light::Light::Point {
                         position,
                         color,
                         intensity,
@@ -2981,7 +2981,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                         uniforms.light_colors[i] = [color.r, color.g, color.b, 2.0];
                         uniforms.light_params[i] = [*range, 0.0, 0.0, 0.0];
                     }
-                    crate::light::Light::Spot {
+                    nova3d_scene::light::Light::Spot {
                         position,
                         direction,
                         color,
@@ -3221,7 +3221,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
         indices: Vec<u32>,
     }
     impl StaticObjectSnapshot {
-        fn material(obj: &crate::scene::Object) -> [u32; 8] {
+        fn material(obj: &nova3d_scene::scene::Object) -> [u32; 8] {
             let m = &obj.material;
             [m.albedo.r, m.albedo.g, m.albedo.b, m.specular.r,
              m.specular.g, m.specular.b, m.shininess, m.normalized_depth_bias()].map(f32::to_bits)
@@ -3298,8 +3298,8 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
         #[test]
         fn draw_groups_fusiona_mismo_material_consecutivo() {
             use nova3d_core::material::Material;
-            use crate::primitives;
-            use crate::scene::Object;
+            use nova3d_core::primitives;
+            use nova3d_scene::scene::Object;
             use crate::Scene;
             let mut scene = Scene::new();
             // La huella agrupa por TEXTURA: un material texturizado vs uno sin
@@ -3331,7 +3331,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             let mut red_nearest = red.clone();
             red_nearest.filter = FilterMode::Nearest;
             for material in [red.clone(), red.clone(), blue, red_nearest, Material::default()] {
-                scene.add_object(Object::new(crate::primitives::cube(1.0), material));
+                scene.add_object(Object::new(nova3d_core::primitives::cube(1.0), material));
             }
             let ranges = [(0, 3, 0), (3, 3, 1), (6, 3, 2), (9, 3, 3), (12, 3, 4)];
             assert_eq!(super::draw_groups(&scene, &ranges),

@@ -2,8 +2,8 @@
 //! a main scene for streaming / modular level assembly.
 
 use nova3d_core::color::Color;
-use crate::light::Light;
-use crate::scene::{Object, Scene};
+use nova3d_scene::light::Light;
+use nova3d_scene::scene::{Object, Scene};
 
 /// A fragment of a scene that can be merged into a main [`Scene`].
 #[derive(Clone, Debug, Default)]
@@ -45,7 +45,7 @@ impl SubScene {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::primitives;
+    use nova3d_core::primitives;
 
     #[test]
     fn merge_adds_objects_and_lights() {

@@ -10,8 +10,8 @@ use nova3d_core::color::Color;
 use nova3d_core::material::Material;
 use nova3d_math::Vec3;
 use crate::pathfinding::Grid;
-use crate::primitives;
-use crate::scene::{Object, Scene, Transform};
+use nova3d_core::primitives;
+use nova3d_scene::scene::{Object, Scene, Transform};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rect {
@@ -475,11 +475,11 @@ pub fn town_scene(t: &Town) -> Scene {
     }
 
     // Iluminación nocturna
-    scene.add_light(crate::light::Light::ambient(
+    scene.add_light(nova3d_scene::light::Light::ambient(
         Color::rgb(0.06, 0.07, 0.09),
         0.35,
     ));
-    scene.add_light(crate::light::Light::directional(
+    scene.add_light(nova3d_scene::light::Light::directional(
         Vec3::new(0.35, -1.0, 0.3),
         Color::rgb(0.22, 0.26, 0.38),
         0.35,

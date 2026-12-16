@@ -1,0 +1,16 @@
+[package]
+name = "nova3d-scene"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+authors = ["Nova 3D"]
+description = "Scene model for Nova 3D — scenes, cameras, lights"
+license = "MIT"
+
+[lib]
+name = "nova3d_scene"
+path = "src/lib.rs"
+
+[dependencies]
+nova3d-math = { path = "../nova3d-math" }
+nova3d-core = { path = "../nova3d-core" }

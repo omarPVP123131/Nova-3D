@@ -2,7 +2,7 @@
 //! Gouraud shading paths.
 
 use nova3d_core::color::Color;
-use crate::light::Light;
+use nova3d_scene::light::Light;
 use nova3d_core::material::Material;
 use nova3d_math::Vec3;
 
@@ -215,7 +215,7 @@ pub fn cook_torrance(n: Vec3, v: Vec3, l: Vec3, roughness: f32, f0: Color) -> Co
 #[cfg(test)]
 mod spot_tests {
     use super::*;
-    use crate::light::Light;
+    use nova3d_scene::light::Light;
     use nova3d_core::material::Material;
 
     #[test]

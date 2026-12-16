@@ -1,7 +1,7 @@
 //! Bitmap text renderer (roadmap M10-139): a compact 3x5 pixel font for digits
 //! and basic punctuation. Draw text directly into a framebuffer.
 
-use crate::framebuffer::Framebuffer;
+use nova3d_render::framebuffer::Framebuffer;
 
 fn glyph(ch: char) -> Option<[u8; 5]> {
     // Each byte = one row; low 3 bits = columns (left = bit 2).

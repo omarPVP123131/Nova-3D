@@ -77,7 +77,7 @@ pub fn load(bytes: &[u8]) -> Result<Mesh, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::primitives;
+    use nova3d_core::primitives;
 
     #[test]
     fn round_trip() {

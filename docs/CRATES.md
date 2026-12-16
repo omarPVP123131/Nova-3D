@@ -42,7 +42,7 @@ nova3d (facade, raíz) ──► nova3d-core ──► nova3d-math
 |---|---|---|---|
 | 2 | ✅ HECHA | — | — |
 | 3 | ✅ HECHA (hierarchy se queda en el facade: puente con `scene::Transform`) | — | — |
-| 4 | `nova3d-render` | rasterizer, renderer, framebuffer, sorting, culling, batching, postprocess, shadow… | medio: API interna entre escena y backend |
+| 4 | ✅ HECHA (+ `nova3d-scene` nuevo; world_render/multi_camera quedan en facade por ecs/showcase) | — | — |
 | 5 | `nova3d-gpu` | gpu_backend (dividido antes, ver MEJORAS) | alto (wgpu/ash, paridad de píxeles) |
 | 6 | `nova3d-gameplay` | game/gameplay/ai/physics/… (opcional) | alto (¿es motor o es juego? decidir) |
 

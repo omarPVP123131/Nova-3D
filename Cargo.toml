@@ -1,5 +1,6 @@
 [workspace]
-members = ["crates/nova3d-math", "crates/nova3d-audio", "crates/nova3d-core", "crates/nova3d-assets", "crates/nova3d-ecs"]
+members = ["crates/nova3d-math", "crates/nova3d-audio", "crates/nova3d-core", "crates/nova3d-assets", "crates/nova3d-ecs", "crates/nova3d-scene",
+ "crates/nova3d-render"]
 resolver = "2"
 
 [package]
@@ -42,6 +43,8 @@ nova3d-math = { path = "crates/nova3d-math" }
 nova3d-core = { path = "crates/nova3d-core" }
 nova3d-assets = { path = "crates/nova3d-assets" }
 nova3d-ecs = { path = "crates/nova3d-ecs" }
+nova3d-scene = { path = "crates/nova3d-scene" }
+nova3d-render = { path = "crates/nova3d-render" }
 nova3d-audio = { path = "crates/nova3d-audio" }
 
 [dev-dependencies]

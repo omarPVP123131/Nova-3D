@@ -165,7 +165,7 @@ impl Manifest {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::primitives;
+    use nova3d_core::primitives;
 
     #[test]
     fn job_system_runs_tasks() {

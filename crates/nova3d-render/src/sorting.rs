@@ -1,7 +1,7 @@
 //! Render-queue sorting (roadmap M2-35 / M6-85): group objects by material so
 //! the renderer batches similar state together.
 
-use crate::scene::Object;
+use nova3d_scene::scene::Object;
 
 /// Stable sort of objects by a material key (texture presence, then shininess).
 pub fn sort_for_render(objects: &mut [Object]) {
@@ -28,15 +28,15 @@ mod tests {
     fn sorts_by_material_key() {
         let mut objs = vec![
             Object::new(
-                crate::primitives::cube(1.0),
+                nova3d_core::primitives::cube(1.0),
                 Material::shiny(crate::Color::RED, 64.0),
             ),
             Object::new(
-                crate::primitives::cube(1.0),
+                nova3d_core::primitives::cube(1.0),
                 Material::matte(crate::Color::BLUE),
             ),
             Object::new(
-                crate::primitives::cube(1.0),
+                nova3d_core::primitives::cube(1.0),
                 Material::shiny(crate::Color::GREEN, 64.0),
             ),
         ];

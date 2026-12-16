@@ -2,7 +2,7 @@
 //! that visual regression tests render exactly what users see.
 
 use nova3d_math::{radians, Quat, Vec3};
-use crate::primitives;
+use nova3d_core::primitives;
 use nova3d_core::texture::{FilterMode, Texture};
 use crate::{Camera, Color, Light, Material, Object, Scene, Transform};
 

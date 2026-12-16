@@ -38,6 +38,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   en el facade (puente con `scene::Transform`); doctest de ecs corregido
   a su propio crate; test de plugins con recurso local. 362 tests,
   paridad de hashes, demo verde.
+- Etapa 4 del workspace: `nova3d-scene` (scene/camera/light) y
+  `nova3d-render` (26 módulos: backend/framebuffer/clip/rasterizer/
+  shader/fog/retro_style/postprocess/culling/instancing/sorting/pool/
+  budget/quality/renderer/light_shadows/shadow/picking/r2t/lod/
+  anisotropic/debug_lines/render_extras/pipeline_extras/hdr/color_space)
+  con preludios raíz que espejan la superficie plana histórica y
+  reexportaciones de módulos enteros. `primitives` pasó a core;
+  visibilidades `pub(crate)`→`pub` documentadas para cruzar fronteras
+  (sample_mip, GeometrySnapshot/capture/matches/same_projection).
+  gpu_backend permanece en el facade hasta su división. 362 tests,
+  gpu+audio verde, hashes idénticos, demo verde.
   verificada (hashes del arnés idénticos) y demo type-check verde.
 
 ### Core fixes — ECS and Arena

@@ -124,7 +124,9 @@ pub struct ShadowUpdateStats {
 // edited without revision notifications, so checking costs O(vertices+indices)
 // and retains a copy; this is an intentional correctness/space tradeoff.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct GeometrySnapshot(Vec<ObjectGeometry>);
+/// `pub` porque el backend GPU (en el facade hasta su división) lo
+/// consume a través de la frontera del crate.
+pub struct GeometrySnapshot(Vec<ObjectGeometry>);
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct ObjectGeometry {
     transform: [u32; 16],
@@ -133,7 +135,7 @@ struct ObjectGeometry {
 }
 impl GeometrySnapshot {
     /// Compare without allocating a new copy on unchanged frames.
-    pub(crate) fn matches(&self, scene: &Scene) -> bool {
+    pub fn matches(&self, scene: &Scene) -> bool {
         self.0.len() == scene.objects.len()
             && self.0.iter().zip(&scene.objects).all(|(saved, obj)| {
                 saved
@@ -152,7 +154,7 @@ impl GeometrySnapshot {
                     })
             })
     }
-    pub(crate) fn capture(scene: &Scene) -> Self {
+    pub fn capture(scene: &Scene) -> Self {
         Self(
             scene
                 .objects
@@ -177,7 +179,7 @@ impl GeometrySnapshot {
         )
     }
 }
-pub(crate) fn same_projection(a: Mat4, b: Mat4) -> bool {
+pub fn same_projection(a: Mat4, b: Mat4) -> bool {
     a.m.iter()
         .zip(b.m.iter())
         .all(|(a, b)| a.to_bits() == b.to_bits())

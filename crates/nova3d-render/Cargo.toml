@@ -1,0 +1,19 @@
+[package]
+name = "nova3d-render"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+authors = ["Nova 3D"]
+description = "CPU rendering pipeline for Nova 3D — rasterizer, framebuffer, shadows, post"
+license = "MIT"
+
+[lib]
+name = "nova3d_render"
+path = "src/lib.rs"
+
+[dependencies]
+nova3d-math = { path = "../nova3d-math" }
+nova3d-core = { path = "../nova3d-core" }
+nova3d-scene = { path = "../nova3d-scene" }
+rayon = "1.10"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }

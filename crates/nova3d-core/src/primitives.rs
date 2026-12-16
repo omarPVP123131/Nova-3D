@@ -2,7 +2,7 @@
 
 use nova3d_math::PI;
 use nova3d_math::{Vec2, Vec3};
-use nova3d_core::mesh::{Mesh, Vertex};
+use crate::mesh::{Mesh, Vertex};
 
 /// An axis-aligned cube centered at the origin.
 pub fn cube(size: f32) -> Mesh {

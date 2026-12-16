@@ -5,7 +5,7 @@
 //! portable resources (M7-97), PSO cache (M7-98), validation (M7-102),
 //! async compute (M12-169), platform config (M13-180).
 
-use crate::framebuffer::Framebuffer;
+use nova3d_render::framebuffer::Framebuffer;
 use std::collections::{HashMap, HashSet};
 
 // ===== SSR (M4-61) =====

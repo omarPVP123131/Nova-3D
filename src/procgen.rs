@@ -17,8 +17,8 @@ use nova3d_core::color::Color;
 use nova3d_core::material::Material;
 use nova3d_math::Vec3;
 use crate::pathfinding::Grid;
-use crate::primitives;
-use crate::scene::{Object, Scene, Transform};
+use nova3d_core::primitives;
+use nova3d_scene::scene::{Object, Scene, Transform};
 
 /// Rectángulo en coordenadas de celda (inclusivo).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -372,11 +372,11 @@ pub fn dungeon_scene(d: &Dungeon, wall_height: f32) -> Scene {
     }
 
     // Iluminación de mazmorra: ambiente muy tenue + una direccional fría.
-    scene.add_light(crate::light::Light::ambient(
+    scene.add_light(nova3d_scene::light::Light::ambient(
         Color::rgb(0.10, 0.11, 0.14),
         0.55,
     ));
-    scene.add_light(crate::light::Light::directional(
+    scene.add_light(nova3d_scene::light::Light::directional(
         Vec3::new(0.3, -1.0, 0.25),
         Color::rgb(0.55, 0.60, 0.75),
         0.5,

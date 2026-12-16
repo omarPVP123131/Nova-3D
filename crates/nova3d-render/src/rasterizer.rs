@@ -6,7 +6,7 @@ use crate::backend::RenderMode;
 use crate::clip::ClipVertex;
 use nova3d_core::color::Color;
 use crate::framebuffer::Pixel;
-use crate::light::Light;
+use nova3d_scene::light::Light;
 use nova3d_core::material::{Material, ShadeMode};
 use nova3d_math::{Mat4, Vec2, Vec3, Vec4};
 use crate::shader::{shade_lighting, shade_lighting_with_visibility};

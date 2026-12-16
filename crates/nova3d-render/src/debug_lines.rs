@@ -1,7 +1,7 @@
 //! Debug line renderer (roadmap M2-33): draw 3D line segments into a framebuffer
 //! (wireframe, gizmos, bounding boxes). Bresenham in screen space after projection.
 
-use crate::camera::Camera;
+use nova3d_scene::camera::Camera;
 use crate::framebuffer::Framebuffer;
 use nova3d_math::{Mat4, Vec3, Vec4};
 
