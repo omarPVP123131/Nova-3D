@@ -13,8 +13,8 @@
 //! Determinismo total: la misma semilla produce exactamente el mismo mapa
 //! (verificado por test de hash).
 
-use crate::color::Color;
-use crate::material::Material;
+use nova3d_core::color::Color;
+use nova3d_core::material::Material;
 use nova3d_math::Vec3;
 use crate::pathfinding::Grid;
 use crate::primitives;
@@ -328,7 +328,7 @@ pub fn dungeon_scene(d: &Dungeon, wall_height: f32) -> Scene {
     let floor_ext = size as f32;
 
     // Suelo y techo oscuros (con textura checker sutil para leer el espacio).
-    let floor_mat = Material::textured(crate::texture::Texture::checker(
+    let floor_mat = Material::textured(nova3d_core::texture::Texture::checker(
         64,
         8,
         Color::rgb(0.10, 0.10, 0.12),
@@ -338,7 +338,7 @@ pub fn dungeon_scene(d: &Dungeon, wall_height: f32) -> Scene {
         primitives::plane(floor_ext, floor_ext, 1, 1),
         floor_mat,
     ));
-    let ceil_mat = Material::textured(crate::texture::Texture::checker(
+    let ceil_mat = Material::textured(nova3d_core::texture::Texture::checker(
         64,
         8,
         Color::rgb(0.05, 0.05, 0.06),

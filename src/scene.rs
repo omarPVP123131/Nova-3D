@@ -1,10 +1,10 @@
 //! Scene graph: objects (mesh + material + transform), lights and background.
 
-use crate::color::Color;
+use nova3d_core::color::Color;
 use crate::light::Light;
-use crate::material::Material;
+use nova3d_core::material::Material;
 use nova3d_math::{Mat4, Quat, Vec3};
-use crate::mesh::Mesh;
+use nova3d_core::mesh::Mesh;
 
 /// Translation + rotation (quaternion) + scale, decomposed for easy editing.
 #[derive(Clone, Debug)]

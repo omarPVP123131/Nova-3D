@@ -1,8 +1,8 @@
 //! Procedural materials/textures (roadmap M3-47): generate textures from noise.
 
-use crate::color::Color;
+use nova3d_core::color::Color;
 use crate::noise::fbm;
-use crate::texture::Texture;
+use nova3d_core::texture::Texture;
 
 /// Generate a grayscale marble-like texture from fractal noise.
 pub fn noise_texture(size: u32, seed: u32, dark: Color, light: Color) -> Texture {

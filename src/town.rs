@@ -6,8 +6,8 @@
 //! 3. Edificios en filas dentro de cada manzana, no posiciones aleatorias.
 //! 4. El espacio entre edificios dentro de la manzana es patio (transitable).
 
-use crate::color::Color;
-use crate::material::Material;
+use nova3d_core::color::Color;
+use nova3d_core::material::Material;
 use nova3d_math::Vec3;
 use crate::pathfinding::Grid;
 use crate::primitives;
@@ -415,7 +415,7 @@ pub fn town_scene(t: &Town) -> Scene {
 
     // Piso de calle
     let floor_ext = size as f32;
-    let floor_mat = Material::textured(crate::texture::Texture::checker(
+    let floor_mat = Material::textured(nova3d_core::texture::Texture::checker(
         64, 16,
         Color::rgb(0.13, 0.13, 0.14),
         Color::rgb(0.17, 0.17, 0.18),

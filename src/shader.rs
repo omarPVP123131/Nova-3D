@@ -1,9 +1,9 @@
 //! Per-fragment Blinn-Phong lighting evaluation, shared by the Phong, Flat and
 //! Gouraud shading paths.
 
-use crate::color::Color;
+use nova3d_core::color::Color;
 use crate::light::Light;
-use crate::material::Material;
+use nova3d_core::material::Material;
 use nova3d_math::Vec3;
 
 /// Evaluate direct lighting for a single fragment.
@@ -216,7 +216,7 @@ pub fn cook_torrance(n: Vec3, v: Vec3, l: Vec3, roughness: f32, f0: Color) -> Co
 mod spot_tests {
     use super::*;
     use crate::light::Light;
-    use crate::material::Material;
+    use nova3d_core::material::Material;
 
     #[test]
     fn spot_ilumina_dentro_y_no_fuera_del_cono() {

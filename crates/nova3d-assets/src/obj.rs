@@ -4,7 +4,7 @@
 //! Vertex normals are recomputed automatically when the file omits them.
 
 use nova3d_math::{Vec2, Vec3};
-use crate::mesh::{Mesh, Vertex};
+use nova3d_core::mesh::{Mesh, Vertex};
 use std::path::Path;
 
 /// Parse an OBJ file from disk into a [`Mesh`].

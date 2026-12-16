@@ -3,7 +3,7 @@
 //! We clip *before* the perspective divide so geometry that crosses the near
 //! plane is split cleanly — no "stretched to infinity" artifacts.
 
-use crate::color::Color;
+use nova3d_core::color::Color;
 use nova3d_math::{Vec2, Vec3, Vec4};
 
 /// A vertex carrying everything the rasterizer/fragment stages need, in clip

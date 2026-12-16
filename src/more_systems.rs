@@ -242,7 +242,7 @@ pub fn browse_dir(dir: &str) -> Vec<AssetEntry> {
 
 // ===== MATERIAL VIEWER (M11-153) =====
 
-pub fn material_summary(mat: &crate::material::Material) -> String {
+pub fn material_summary(mat: &nova3d_core::material::Material) -> String {
     format!(
         "albedo {:?} | specular {:?} | shininess {} | texture {} | mode {:?}",
         mat.albedo,
@@ -305,7 +305,7 @@ impl SoaTransforms {
 // ===== AUTO LOD (M12-168) =====
 
 /// Generate a simplified mesh by keeping every Nth vertex index (naive decimation).
-pub fn decimate_mesh(mesh: &crate::mesh::Mesh, factor: u32) -> crate::mesh::Mesh {
+pub fn decimate_mesh(mesh: &nova3d_core::mesh::Mesh, factor: u32) -> nova3d_core::mesh::Mesh {
     if factor <= 1 {
         return mesh.clone();
     }
@@ -316,7 +316,7 @@ pub fn decimate_mesh(mesh: &crate::mesh::Mesh, factor: u32) -> crate::mesh::Mesh
         .step_by(stride as usize)
         .copied()
         .collect();
-    crate::mesh::Mesh::new(mesh.vertices.clone(), indices)
+    nova3d_core::mesh::Mesh::new(mesh.vertices.clone(), indices)
 }
 
 #[cfg(test)]

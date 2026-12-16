@@ -81,7 +81,7 @@ mod inner {
     use crate::framebuffer::Framebuffer;
     use nova3d_math::Mat4;
     use crate::scene::Scene;
-    use crate::texture::{FilterMode, Texture};
+    use nova3d_core::texture::{FilterMode, Texture};
     use std::collections::{HashMap, HashSet};
     use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
     use std::sync::{Arc, RwLock};
@@ -2177,13 +2177,13 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
         }
 
         /// Apply the same texture configuration accepted by the CPU effects API.
-        pub fn set_texture_settings(&self, settings: crate::texture::TextureSettings) {
+        pub fn set_texture_settings(&self, settings: nova3d_core::texture::TextureSettings) {
             self.set_mipmaps_enabled(settings.mipmaps);
             self.texture_cache.write().unwrap().anisotropic_4x = false;
         }
 
         /// Optional bounded four-tap filtering; only active when mipmaps are enabled.
-        pub fn set_texture_quality(&self, quality: crate::texture::TextureQuality) {
+        pub fn set_texture_quality(&self, quality: nova3d_core::texture::TextureQuality) {
             self.set_mipmaps_enabled(quality.mipmaps);
             self.texture_cache.write().unwrap().anisotropic_4x = quality.anisotropic_4x;
         }
@@ -3226,7 +3226,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             [m.albedo.r, m.albedo.g, m.albedo.b, m.specular.r,
              m.specular.g, m.specular.b, m.shininess, m.normalized_depth_bias()].map(f32::to_bits)
         }
-        fn vertex(v: &crate::mesh::Vertex) -> [u32; 8] {
+        fn vertex(v: &nova3d_core::mesh::Vertex) -> [u32; 8] {
             [v.position.x, v.position.y, v.position.z, v.normal.x,
              v.normal.y, v.normal.z, v.uv.x, v.uv.y].map(f32::to_bits)
         }
@@ -3297,7 +3297,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 
         #[test]
         fn draw_groups_fusiona_mismo_material_consecutivo() {
-            use crate::material::Material;
+            use nova3d_core::material::Material;
             use crate::primitives;
             use crate::scene::Object;
             use crate::Scene;
@@ -3305,10 +3305,10 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             // La huella agrupa por TEXTURA: un material texturizado vs uno sin
             // textura (fallback blanco) son grupos distintos. Dos mates de
             // distinto color SÍ comparten grupo (el albedo va por vértice).
-            let mat = Material::textured(crate::texture::Texture::checker(
-                8, 2, crate::color::Color::WHITE, crate::color::Color::BLACK,
+            let mat = Material::textured(nova3d_core::texture::Texture::checker(
+                8, 2, nova3d_core::color::Color::WHITE, nova3d_core::color::Color::BLACK,
             ));
-            let otra = Material::matte(crate::color::Color::BLACK);
+            let otra = Material::matte(nova3d_core::color::Color::BLACK);
             for _ in 0..3 {
                 scene.add_object(Object::new(primitives::cube(1.0), mat.clone()));
             }
@@ -3324,7 +3324,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
         #[test]
         fn draw_groups_respects_content_filter_fallback_and_gaps() {
             use crate::{Color, Material, Object, Scene, Texture};
-            use crate::texture::FilterMode;
+            use nova3d_core::texture::FilterMode;
             let mut scene = Scene::new();
             let red = Material::textured(Texture::solid(Color::RED, 2, 2));
             let blue = Material::textured(Texture::solid(Color::BLUE, 2, 2));

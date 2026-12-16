@@ -30,6 +30,14 @@
 //! frame.save_png("render.png").unwrap();
 //! ```
 
+// --- Crates extraídos (etapa 2): reexportados con la misma forma pública. ---
+// nova3d-core: tipos de escena nucleares (color, mallas, texturas, material).
+pub use nova3d_core::{color, material, mesh, texture};
+// nova3d-assets: carga de assets (GLTF/GLB, OBJ, atlas, vfs, IK de poses).
+pub use nova3d_assets::{animation_pose, atlas, gltf, ik, joints, obj, vfs};
+#[cfg(feature = "animated-gltf")]
+pub use nova3d_assets::animated_gltf;
+
 pub mod actions;
 pub mod ai;
 pub mod anisotropic;
@@ -37,7 +45,6 @@ pub mod arena;
 pub mod asset_extras;
 pub mod asset_validation;
 pub mod assets;
-pub mod atlas;
 // Audio vive en su propio crate; se reexporta con la misma forma pública.
 pub use nova3d_audio::audio;
 #[cfg(feature = "audio")]
@@ -49,7 +56,6 @@ pub mod budget;
 pub mod camera;
 pub mod character;
 pub mod clip;
-pub mod color;
 pub mod color_space;
 pub mod config;
 pub mod culling;
@@ -76,30 +82,24 @@ pub mod game;
 pub mod gameplay;
 pub use nova3d_math::geom;
 pub mod gizmo;
-pub mod gltf;
 pub mod gpu_backend;
 pub mod hardening;
 pub mod hdr;
 pub mod hierarchy;
 pub mod i18n;
-pub mod ik;
 pub mod instancing;
-pub mod joints;
 pub mod light;
 pub mod light_shadows;
 pub mod lod;
 pub mod logging;
 pub mod macros;
-pub mod material;
 pub use nova3d_math as math;
 pub mod menu_nav;
-pub mod mesh;
 pub mod mesh_binary;
 pub mod more_systems;
 pub mod multi_camera;
 pub mod noise;
 pub mod normal_map;
-pub mod obj;
 pub mod particles;
 pub mod pathfinding;
 pub mod perf_ci;
@@ -131,20 +131,14 @@ pub mod shader;
 pub mod shadow;
 pub mod showcase;
 pub mod skeletal;
-/// Experimental pose sampling shared with the optional animated GLB importer.
-pub mod animation_pose;
-#[cfg(feature = "animated-gltf")]
-pub mod animated_gltf;
 pub mod sorting;
 pub mod spatial;
 pub mod static_batching;
 pub mod strategy;
 pub mod subscene;
 pub mod text;
-pub mod texture;
 pub mod ui;
 pub mod undo;
-pub mod vfs;
 pub mod world_render;
 
 pub use ai::{
@@ -196,7 +190,7 @@ mod unit_tests {
     use nova3d_math::{Mat4, Quat, Vec2, Vec3, Vec4};
     use crate::rasterizer::project;
     use crate::shader::shade_lighting;
-    use crate::texture::{FilterMode, Texture};
+    use nova3d_core::texture::{FilterMode, Texture};
     use crate::{obj, primitives};
     use proptest::prelude::*;
 

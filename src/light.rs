@@ -1,6 +1,6 @@
 //! Light sources for the shading pipeline.
 
-use crate::color::Color;
+use nova3d_core::color::Color;
 use nova3d_math::Vec3;
 
 #[derive(Clone, Debug)]

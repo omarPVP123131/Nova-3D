@@ -1,0 +1,21 @@
+[package]
+name = "nova3d-core"
+version = "0.1.0"
+edition = "2021"
+# `slice::as_chunks` exige 1.88.
+rust-version = "1.88"
+authors = ["Nova 3D"]
+description = "Core scene types for Nova 3D — color, meshes, textures, materials"
+license = "MIT"
+
+[lib]
+name = "nova3d_core"
+path = "src/lib.rs"
+
+[features]
+# Códecs adicionales de imagen, opcionales para no arrastrarlos por defecto.
+image-formats = ["image/default-formats"]
+
+[dependencies]
+nova3d-math = { path = "../nova3d-math" }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }

@@ -3,7 +3,7 @@
 
 use nova3d_math::{radians, Quat, Vec3};
 use crate::primitives;
-use crate::texture::{FilterMode, Texture};
+use nova3d_core::texture::{FilterMode, Texture};
 use crate::{Camera, Color, Light, Material, Object, Scene, Transform};
 
 /// Textured ground, a shiny checker sphere, a glossy cube and a gold torus,

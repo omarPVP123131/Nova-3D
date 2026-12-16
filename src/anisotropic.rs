@@ -1,8 +1,8 @@
 //! Anisotropic filtering approximation (roadmap M3-38): sample along the
 //! texture coordinate gradient footprint and average.
 
-use crate::color::Color;
-use crate::texture::{FilterMode, Texture};
+use nova3d_core::color::Color;
+use nova3d_core::texture::{FilterMode, Texture};
 
 /// Sample with an anisotropic approximation: take `samples` taps along the
 /// gradient direction `(du, dv)` and average.

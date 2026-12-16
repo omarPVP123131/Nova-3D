@@ -2,7 +2,7 @@
 //! M4-58 fog, M4-63 color grading). They read the per-pixel depth, so no
 //! rasterizer changes are needed and the base render is untouched.
 
-use crate::color::Color;
+use nova3d_core::color::Color;
 use crate::framebuffer::Framebuffer;
 
 /// Exponential distance fog: blend every pixel toward `fog_color` based on its

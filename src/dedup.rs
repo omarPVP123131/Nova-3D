@@ -1,7 +1,7 @@
 //! Deduplication (roadmap M12-172): detect identical meshes by hash to avoid
 //! storing duplicates.
 
-use crate::mesh::Mesh;
+use nova3d_core::mesh::Mesh;
 use std::collections::HashMap;
 
 /// A registry that de-duplicates meshes by a content hash.

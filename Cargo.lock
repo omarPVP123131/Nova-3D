@@ -1572,11 +1572,12 @@ name = "nova3d"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
- "gltf",
  "image",
  "minifb",
  "naga",
+ "nova3d-assets",
  "nova3d-audio",
+ "nova3d-core",
  "nova3d-math",
  "pollster",
  "proptest",
@@ -1586,10 +1587,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "nova3d-assets"
+version = "0.1.0"
+dependencies = [
+ "gltf",
+ "nova3d-core",
+ "nova3d-math",
+]
+
+[[package]]
 name = "nova3d-audio"
 version = "0.1.0"
 dependencies = [
  "cpal",
+ "nova3d-math",
+]
+
+[[package]]
+name = "nova3d-core"
+version = "0.1.0"
+dependencies = [
+ "image",
  "nova3d-math",
 ]
 

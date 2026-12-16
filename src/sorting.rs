@@ -12,7 +12,7 @@ pub fn sort_for_render(objects: &mut [Object]) {
     });
 }
 
-fn material_key(m: &crate::material::Material) -> (u8, i32) {
+fn material_key(m: &nova3d_core::material::Material) -> (u8, i32) {
     let has_tex = m.diffuse_texture.is_some() as u8;
     // Quantize shininess into buckets to group similar materials.
     let shin_bucket = (m.shininess * 0.1) as i32;
@@ -22,7 +22,7 @@ fn material_key(m: &crate::material::Material) -> (u8, i32) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::material::Material;
+    use nova3d_core::material::Material;
 
     #[test]
     fn sorts_by_material_key() {

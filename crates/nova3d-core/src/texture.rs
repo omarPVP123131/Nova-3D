@@ -256,7 +256,10 @@ impl Texture {
 
     /// Sample precomputed levels at a finite lod. Nearest selects the closest
     /// level; bilinear blends adjacent levels, matching the GPU sampler modes.
-    pub(crate) fn sample_mip(
+    /// Muestreo bilineal de un nivel de mip. `pub` porque el
+    /// rasterizador del crate facade lo usa a través de la frontera
+    /// (antes `pub(crate)` en el monolito).
+    pub fn sample_mip(
         &self,
         levels: &[Texture],
         u: f32,

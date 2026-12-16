@@ -450,11 +450,9 @@ impl Asset {
     /// Build a mesh with positions and normals deformed on the CPU. The caller
     /// must apply `worlds[primitive.node]` when rendering. This is shared input
     /// for either renderer, not GPU skinning, and materials are not imported.
-    pub fn mesh(&self, primitive: usize, worlds: &[Mat4]) -> Result<crate::mesh::Mesh, String> {
-        use crate::{
-            math::Vec2,
-            mesh::{Mesh, Vertex},
-        };
+    pub fn mesh(&self, primitive: usize, worlds: &[Mat4]) -> Result<nova3d_core::mesh::Mesh, String> {
+        use nova3d_math::Vec2;
+        use nova3d_core::mesh::{Mesh, Vertex};
         let p = self
             .primitives
             .get(primitive)

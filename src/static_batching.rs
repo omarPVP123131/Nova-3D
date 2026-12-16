@@ -1,7 +1,7 @@
 //! Static batching (roadmap M12-171): merge multiple meshes sharing a material
 //! into one draw call.
 
-use crate::mesh::Mesh;
+use nova3d_core::mesh::Mesh;
 
 /// Concatenate `meshes` into a single mesh, re-indexing.
 pub fn batch(meshes: &[Mesh]) -> Mesh {

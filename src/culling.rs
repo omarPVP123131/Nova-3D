@@ -5,7 +5,7 @@
 use nova3d_math::{Mat4, Vec3, Vec4};
 
 /// World-space AABB of a mesh after `model` — **zero allocation** version.
-pub fn mesh_aabb_world(mesh: &crate::mesh::Mesh, model: &Mat4) -> (Vec3, Vec3) {
+pub fn mesh_aabb_world(mesh: &nova3d_core::mesh::Mesh, model: &Mat4) -> (Vec3, Vec3) {
     let mut min = Vec3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY);
     let mut max = Vec3::new(f32::NEG_INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY);
     for v in &mesh.vertices {

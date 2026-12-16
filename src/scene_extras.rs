@@ -3,7 +3,7 @@
 //! world partition (M6-87), tessellation (M1-20).
 
 use nova3d_math::Vec3;
-use crate::mesh::Vertex;
+use nova3d_core::mesh::Vertex;
 
 // ---- BVH (M6-82) ----
 

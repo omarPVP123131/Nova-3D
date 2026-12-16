@@ -3,7 +3,7 @@
 //! content.
 
 use crate::framebuffer::Framebuffer;
-use crate::texture::Texture;
+use nova3d_core::texture::Texture;
 
 /// Extract the color buffer of `fb` as a `Texture`.
 pub fn framebuffer_to_texture(fb: &Framebuffer) -> Texture {

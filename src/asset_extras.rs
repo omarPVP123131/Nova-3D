@@ -115,7 +115,7 @@ pub struct CookedMesh {
     pub mipmap_levels: u32,
 }
 
-pub fn cook_mesh(mesh: &crate::mesh::Mesh) -> CookedMesh {
+pub fn cook_mesh(mesh: &nova3d_core::mesh::Mesh) -> CookedMesh {
     CookedMesh {
         vertex_count: mesh.vertices.len() as u32,
         triangle_count: mesh.triangle_count() as u32,

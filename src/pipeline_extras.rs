@@ -2,7 +2,7 @@
 //! Pipeline extras: texture compression (M3-39), PBR material model (M3-41),
 //! material graph (M3-46), texture streaming (M3-48).
 
-use crate::color::Color;
+use nova3d_core::color::Color;
 use nova3d_math::Vec2;
 
 // ---- BC1 texture decompression (M3-39) ----

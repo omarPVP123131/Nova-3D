@@ -1,7 +1,7 @@
 //! Sub-scenes and additive loading (roadmap M6-86): merge scene fragments into
 //! a main scene for streaming / modular level assembly.
 
-use crate::color::Color;
+use nova3d_core::color::Color;
 use crate::light::Light;
 use crate::scene::{Object, Scene};
 

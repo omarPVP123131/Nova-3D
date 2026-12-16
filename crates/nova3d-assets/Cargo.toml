@@ -1,0 +1,22 @@
+[package]
+name = "nova3d-assets"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+authors = ["Nova 3D"]
+description = "Asset loading for Nova 3D — GLTF/GLB, OBJ, atlases, VFS"
+license = "MIT"
+
+[lib]
+name = "nova3d_assets"
+path = "src/lib.rs"
+
+[features]
+default = []
+# Importación experimental de GLB animado; desactivada por defecto.
+animated-gltf = ["dep:gltf"]
+
+[dependencies]
+nova3d-math = { path = "../nova3d-math" }
+nova3d-core = { path = "../nova3d-core" }
+gltf = { version = "1.4", optional = true, default-features = false, features = ["utils", "names"] }

@@ -1,11 +1,23 @@
 # Plan de crates de Nova 3D
 
-## Estado actual (etapa 1 — hecha)
+## Estado actual (etapas 1 y 2 — hechas)
 
 ```
-nova3d (facade, raíz)  ──►  nova3d-math  (hoja, sin deps)
-        └─────────────────►  nova3d-audio ──► nova3d-math
+nova3d (facade, raíz) ──► nova3d-core ──► nova3d-math
+        │                     ▲              ▲
+        │                     │              │
+        ├──► nova3d-assets ───┘──────────────┘
+        └──► nova3d-audio ─────────────────────┘
 ```
+
+- **Etapa 2 (hecha)**: `nova3d-core` (color, mesh, texture, material —
+  los tipos nucleares; `Texture::sample_mip` pasó de `pub(crate)` a
+  `pub` para cruzar la frontera) y `nova3d-assets` (gltf, obj,
+  animated_gltf tras feature, animation_pose, ik, joints, atlas, vfs).
+  La feature `animated-gltf` viaja con el crate de assets; el facade la
+  mapea (`animated-gltf = ["nova3d-assets/animated-gltf"]`), igual que
+  `image-formats` con core. 362 tests verdes, type-check de la demo
+  verde, hashes del arnés idénticos.
 
 - **`nova3d-math`**: `math/{vec,mat4,quat}`, `dual_quat`, `curves`,
   `easing`, `geom`. Preludio plano (`pub use math::{Vec3, …}`).
@@ -28,7 +40,7 @@ nova3d (facade, raíz)  ──►  nova3d-math  (hoja, sin deps)
 
 | Etapa | Crate | Módulos | Riesgo |
 |---|---|---|---|
-| 2 | `nova3d-assets` | gltf, animated_gltf, animation_pose, joints, skeletal?, assets, asset_extras, asset_validation, atlas, obj, mesh_binary, vfs | bajo-medio (feature animated-gltf viaja con él) |
+| 2 | ✅ HECHA | — | — |
 | 3 | `nova3d-ecs` | ecs/*, hierarchy, dirty_transform, dep_graph, scheduler, events, plugins | medio (dep_graph/scheduler tocan muchos sistemas) |
 | 4 | `nova3d-render` | rasterizer, renderer, framebuffer, sorting, culling, batching, postprocess, shadow… | medio: API interna entre escena y backend |
 | 5 | `nova3d-gpu` | gpu_backend (dividido antes, ver MEJORAS) | alto (wgpu/ash, paridad de píxeles) |

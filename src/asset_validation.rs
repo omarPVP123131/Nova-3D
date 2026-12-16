@@ -1,6 +1,6 @@
 //! Asset validation (roadmap M5-78): sanity-check meshes for common issues.
 
-use crate::mesh::Mesh;
+use nova3d_core::mesh::Mesh;
 
 #[derive(Clone, Debug)]
 pub struct ValidationReport {

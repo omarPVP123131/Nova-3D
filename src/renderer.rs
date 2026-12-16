@@ -3,9 +3,9 @@
 use crate::backend::{Backend, RenderMode};
 use crate::camera::Camera;
 use crate::clip::{clip_triangle, triangle_fully_inside, ClipVertex};
-use crate::color::Color;
+use nova3d_core::color::Color;
 use crate::framebuffer::Framebuffer;
-use crate::material::{Material, ShadeMode};
+use nova3d_core::material::{Material, ShadeMode};
 use crate::rasterizer::{project, rasterize_band_with_mips, SetupTri, ShadowCtx};
 use crate::scene::Scene;
 use crate::shader::shade_lighting;
@@ -107,7 +107,7 @@ impl SoftwareBackend {
         camera: &Camera,
         settings: crate::retro_style::RetroSettings,
         fog: crate::fog::FogSettings,
-        textures: crate::texture::TextureSettings,
+        textures: nova3d_core::texture::TextureSettings,
     ) -> Framebuffer {
         let settings = settings.normalized();
         let mut frame = self.render_scene_with_snap_impl(
@@ -130,7 +130,7 @@ impl SoftwareBackend {
         camera: &Camera,
         settings: crate::retro_style::RetroSettings,
         fog: crate::fog::FogSettings,
-        quality: crate::texture::TextureQuality,
+        quality: nova3d_core::texture::TextureQuality,
     ) -> Framebuffer {
         let settings = settings.normalized();
         let mut frame = self.render_scene_with_snap_impl(
@@ -155,7 +155,7 @@ impl SoftwareBackend {
         camera: &Camera,
         settings: crate::retro_style::RetroSettings,
         fog: crate::fog::FogSettings,
-        quality: crate::texture::TextureQuality,
+        quality: nova3d_core::texture::TextureQuality,
         shadows: &[crate::light_shadows::LightShadow],
     ) -> Result<Framebuffer, &'static str> {
         crate::light_shadows::validate(scene, shadows)?;
@@ -321,7 +321,7 @@ impl SoftwareBackend {
                 }
             }
             // Valores por esquina con o sin caché, con la misma matemática.
-            let corner = |i: u32, v: &crate::mesh::Vertex| -> (Vec3, Vec3, Vec4, Color) {
+            let corner = |i: u32, v: &nova3d_core::mesh::Vertex| -> (Vec3, Vec3, Vec4, Color) {
                 if shared {
                     (
                         wp_cache[i as usize],
@@ -451,7 +451,7 @@ impl SoftwareBackend {
             })
             .collect();
 
-        let mip_chains: Vec<Option<&[crate::texture::Texture]>> =
+        let mip_chains: Vec<Option<&[nova3d_core::texture::Texture]>> =
             if mipmaps && self.mode == RenderMode::Shaded {
                 materials
                     .iter()

@@ -28,6 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   remoto con preparación de distribución pública) se reconciliaron con
   un merge sin ancestro común, preservando ambos lados, y se empujó a
   `main` (`6a553d5..807420a`).
+- Etapa 2 del workspace: `nova3d-core` (color/mesh/texture/material) y
+  `nova3d-assets` (gltf/obj/animated_gltf/animation_pose/ik/joints/atlas/
+  vfs) extraídos con reexportaciones que preservan la API; feature
+  `animated-gltf` ahora vive en el crate de assets. Paridad de píxeles
+  verificada (hashes del arnés idénticos) y demo type-check verde.
 
 ### Core fixes — ECS and Arena
 - Fixed stale-entity `has`/`remove` operations incorrectly affecting components of recycled IDs.

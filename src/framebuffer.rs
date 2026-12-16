@@ -4,7 +4,7 @@
 //! so that the rasterizer can hand out disjoint mutable slices per CPU band
 //! without any locking.
 
-use crate::color::Color;
+use nova3d_core::color::Color;
 use image::{ImageBuffer, Rgba};
 use std::path::Path;
 

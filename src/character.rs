@@ -13,8 +13,8 @@
 //!
 //! Estética: maniquí pálido de ojos oscuros — pensado para horror.
 
-use crate::color::Color;
-use crate::material::Material;
+use nova3d_core::color::Color;
+use nova3d_core::material::Material;
 use nova3d_math::{Quat, Vec3};
 use crate::primitives;
 use crate::scene::{Object, Scene, Transform};

@@ -4,7 +4,7 @@
 //! single-mesh `.glb` files exported by Blender, etc.
 
 use nova3d_math::Vec2;
-use crate::mesh::{Mesh, Vertex};
+use nova3d_core::mesh::{Mesh, Vertex};
 use std::path::Path;
 
 /// Load a `.glb` (binary glTF) file.

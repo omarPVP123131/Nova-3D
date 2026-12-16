@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/nova3d-math", "crates/nova3d-audio"]
+members = ["crates/nova3d-math", "crates/nova3d-audio", "crates/nova3d-core", "crates/nova3d-assets"]
 resolver = "2"
 
 [package]
@@ -24,22 +24,23 @@ path = "src/main.rs"
 default = ["software-render"]
 software-render = []
 # Importación experimental de GLB animado; desactivada por defecto.
-animated-gltf = ["dep:gltf"]
+animated-gltf = ["nova3d-assets/animated-gltf"]
 gpu = ["dep:wgpu", "dep:bytemuck", "dep:pollster"]
 audio = ["nova3d-audio/output"]
 network = []
 editor = []
 # Formatos adicionales, opcionales para evitar codecs que el juego no usa.
-image-formats = ["image/default-formats"]
+image-formats = ["nova3d-core/image-formats"]
 
 [dependencies]
-gltf = { version = "1.4", optional = true, default-features = false, features = ["utils", "names"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 rayon = "1.10"
 wgpu = { version = "22", optional = true }
 bytemuck = { version = "1", features = ["derive"], optional = true }
 pollster = { version = "0.3", optional = true }
 nova3d-math = { path = "crates/nova3d-math" }
+nova3d-core = { path = "crates/nova3d-core" }
+nova3d-assets = { path = "crates/nova3d-assets" }
 nova3d-audio = { path = "crates/nova3d-audio" }
 
 [dev-dependencies]
