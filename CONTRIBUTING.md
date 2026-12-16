@@ -43,3 +43,13 @@ Thanks for helping build Nova 3D! This engine is developed with a strict
 
 Phases and status live in `ROADMAP.md` (generated from `tools/roadmap_gen.py`).
 Mark a phase done only when it is implemented, tested, and verified.
+
+## Change policy
+
+Before modifying a function, explain the goal and add tests that check the
+change and its limits. For visual changes, verify CPU and GPU when possible,
+document the adapter, and distinguish physical-GPU from software rendering.
+Never update a reference image just to make a test pass. Do not include
+build artifacts, private data, credentials, or unnecessary generated files
+in a contribution. The `audio` feature needs the platform audio dev
+libraries; some ignored tests require extra conditions.

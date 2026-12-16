@@ -44,6 +44,11 @@ power-of-two alignment values and can consume padding to align the address.
 
 ## Build & run
 
+Requirements: a stable Rust toolchain (tested with 1.100.1; no MSRV pinned
+yet), a C compiler, and on Linux the window libraries used by `minifb`
+(`libx11-dev`; Wayland dev packages if applicable). On modest machines or
+CI, limiting parallelism with `-j1` keeps memory usage low.
+
 ```bash
 cd nova3d
 

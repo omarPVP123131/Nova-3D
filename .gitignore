@@ -13,3 +13,26 @@ id_rsa
 *.pem
 .env
 .env.*
+# Rust build products
+# Local diagnostics and generated captures
+/salida-demo-*/
+/ci_smoke.png
+/render.png
+*.log
+# Local configuration and credentials; ignored files are not removed from history.
+!.env.example
+.ssh/
+*.key
+*key*.txt
+id_*
+*token*.txt
+*.p12
+*.pfx
+*.keystore
+credentials.json
+credentials.toml
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
