@@ -1571,7 +1571,6 @@ checksum = "0676bb32a98c1a483ce53e500a81ad9c3d5b3f7c920c28c24e9cb0980d0b5bc8"
 name = "nova3d"
 version = "0.1.0"
 dependencies = [
- "bytemuck",
  "image",
  "minifb",
  "naga",
@@ -1579,13 +1578,12 @@ dependencies = [
  "nova3d-audio",
  "nova3d-core",
  "nova3d-ecs",
+ "nova3d-gpu",
  "nova3d-math",
  "nova3d-render",
  "nova3d-scene",
- "pollster",
  "proptest",
  "rayon",
- "wgpu",
  "zip",
 ]
 
@@ -1619,6 +1617,20 @@ name = "nova3d-ecs"
 version = "0.1.0"
 dependencies = [
  "nova3d-math",
+]
+
+[[package]]
+name = "nova3d-gpu"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "naga",
+ "nova3d-core",
+ "nova3d-math",
+ "nova3d-render",
+ "nova3d-scene",
+ "pollster",
+ "wgpu",
 ]
 
 [[package]]

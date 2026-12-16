@@ -1,6 +1,9 @@
 [workspace]
-members = ["crates/nova3d-math", "crates/nova3d-audio", "crates/nova3d-core", "crates/nova3d-assets", "crates/nova3d-ecs", "crates/nova3d-scene",
- "crates/nova3d-render"]
+members = [".", "crates/nova3d-math", "crates/nova3d-audio", "crates/nova3d-core", "crates/nova3d-assets", "crates/nova3d-ecs", "crates/nova3d-scene",
+ "crates/nova3d-render", "crates/nova3d-gpu"]
+# El crate GPU (wgpu/ash) pesa: fuera del default para builds y tests
+# diarios sin features; se ejercita con -p nova3d-gpu o --features gpu.
+default-members = [".", "crates/nova3d-math", "crates/nova3d-audio", "crates/nova3d-core", "crates/nova3d-assets", "crates/nova3d-ecs", "crates/nova3d-scene", "crates/nova3d-render"]
 resolver = "2"
 
 [package]
@@ -26,7 +29,7 @@ default = ["software-render"]
 software-render = []
 # Importación experimental de GLB animado; desactivada por defecto.
 animated-gltf = ["nova3d-assets/animated-gltf"]
-gpu = ["dep:wgpu", "dep:bytemuck", "dep:pollster"]
+gpu = ["dep:nova3d-gpu"]
 audio = ["nova3d-audio/output"]
 network = []
 editor = []
@@ -36,15 +39,13 @@ image-formats = ["nova3d-core/image-formats"]
 [dependencies]
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 rayon = "1.10"
-wgpu = { version = "22", optional = true }
-bytemuck = { version = "1", features = ["derive"], optional = true }
-pollster = { version = "0.3", optional = true }
 nova3d-math = { path = "crates/nova3d-math" }
 nova3d-core = { path = "crates/nova3d-core" }
 nova3d-assets = { path = "crates/nova3d-assets" }
 nova3d-ecs = { path = "crates/nova3d-ecs" }
 nova3d-scene = { path = "crates/nova3d-scene" }
 nova3d-render = { path = "crates/nova3d-render" }
+nova3d-gpu = { path = "crates/nova3d-gpu", optional = true }
 nova3d-audio = { path = "crates/nova3d-audio" }
 
 [dev-dependencies]

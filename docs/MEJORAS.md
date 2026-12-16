@@ -24,11 +24,17 @@ Un solo crate con 123 archivos/19 mil líneas. Etapa 1 hecha
 (`nova3d-math`, `nova3d-audio`; 362 tests verdes; demo type-check verde).
 Plan completo en `docs/CRATES.md`.
 
-## 3. ☐ `gpu_backend.rs` es un archivo-dios (3.349 líneas)
-El 17 % del motor en un archivo, con todo el pipeline GPU junto.
-**Acción**: dividir por fases (device/surface, buffers+bytemuck,
-pipelines y shaders, pases y sincronización) ANTES de extraerlo a
-`nova3d-gpu` (etapa 5).
+## 3. ◐ `gpu_backend.rs` extraído ÍNTEGRO a `nova3d-gpu` (etapa 5) —
+la división interna sigue pendiente. Lo intenté con un parser por
+balance de llaves consciente de strings/raw-strings: los WGSL inline
+(`r#"…"#` multilínea con llaves dentro) y los format! con llaves
+desalinearon el corte 4 veces — lección registrada: para dividirlo
+conviene extraer los tres consts WGSL a archivos .wgsl reales primero
+(el test wgsl_tests y el example wgsl_check ya los leen como texto).
+El crate gpu ahora aísla wgpu/ash/pollster (fuera del default-members:
+builds y tests diarios no los tocan), y el facade quedó sin el
+archivo-dios (`pub use nova3d_gpu as gpu_backend` preserva el espacio
+de nombres; 5 tests de integración y gpu_demo sin cambios).
 
 ## 4. ✅ Raíz documental caótica
 46 archivos `INFORME-*.md` (sombras, niebla, mipmaps, subpíxel,

@@ -62,8 +62,10 @@ jobs:
         run: cargo check --locked --features gpu --example gpu_window
       - name: Compile with GPU and audio features
         run: cargo check --locked --features gpu,audio --lib --tests
+      - name: GPU crate tests (WGSL validated with naga, no GPU needed)
+        run: cargo test --locked --release -p nova3d-gpu --lib
       - name: Validate WGSL without a GPU
-        run: cargo run --locked --example wgsl_check
+        run: cargo run --locked -p nova3d-gpu --example wgsl_check
 
   gpu-software-smoke:
     name: Vulkan software + virtual X11

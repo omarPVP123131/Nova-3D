@@ -1,5 +1,5 @@
 //! Valida los tres shaders WGSL del backend GPU con naga, SIN GPU.
-//! Extrae los shaders directamente de `src/gpu_backend.rs` para que siempre
+//! Extrae los shaders directamente de `src/shaders.rs` para que siempre
 //! se verifique el código REAL (sin copias que se desincronicen).
 //!
 //!   cargo run --example wgsl_check
@@ -13,7 +13,7 @@ fn extract(src: &str, name: &str) -> String {
     let apertura = format!("pub const {name}: &str = r#\"");
     let start = src
         .find(&apertura)
-        .unwrap_or_else(|| panic!("no se encontró `pub const {name}` en gpu_backend.rs"))
+        .unwrap_or_else(|| panic!("no se encontró `pub const {name}` en shaders.rs"))
         + apertura.len();
     let end = start
         + src[start..]
@@ -23,7 +23,7 @@ fn extract(src: &str, name: &str) -> String {
 }
 
 fn main() {
-    let src = include_str!("../src/gpu_backend.rs");
+    let src = include_str!("../src/shaders.rs");
     let mut ok = 0;
     for name in ["SHADER", "SHADOW_SHADER", "FX_SHADER"] {
         let wgsl = extract(src, name);

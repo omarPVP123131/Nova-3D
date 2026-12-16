@@ -1,0 +1,25 @@
+[package]
+name = "nova3d-gpu"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+authors = ["Nova 3D"]
+description = "wgpu GPU backend for Nova 3D — same scenes, same framebuffer contract"
+license = "MIT"
+
+[lib]
+name = "nova3d_gpu"
+path = "src/lib.rs"
+
+[dependencies]
+nova3d-math = { path = "../nova3d-math" }
+nova3d-core = { path = "../nova3d-core" }
+nova3d-scene = { path = "../nova3d-scene" }
+nova3d-render = { path = "../nova3d-render" }
+wgpu = { version = "22" }
+bytemuck = { version = "1", features = ["derive"] }
+pollster = { version = "0.3" }
+
+[dev-dependencies]
+# Misma versión que usa wgpu 22 — valida el shader WGSL en CI sin GPU.
+naga = { version = "22", features = ["wgsl-in"] }

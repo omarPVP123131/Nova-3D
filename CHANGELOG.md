@@ -38,6 +38,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   en el facade (puente con `scene::Transform`); doctest de ecs corregido
   a su propio crate; test de plugins con recurso local. 362 tests,
   paridad de hashes, demo verde.
+- Etapa 5 del workspace: `nova3d-gpu` — el backend wgpu extraído a su
+  propio crate (reexportado como `nova3d::gpu_backend`, superficie
+  intacta). wgpu/bytemuck/pollster viven solo allí y quedan fuera del
+  default-members del workspace. La división interna del archivo queda
+  documentada como pendiente (ver docs/MEJORAS.md #3).
 - Etapa 4 del workspace: `nova3d-scene` (scene/camera/light) y
   `nova3d-render` (26 módulos: backend/framebuffer/clip/rasterizer/
   shader/fog/retro_style/postprocess/culling/instancing/sorting/pool/

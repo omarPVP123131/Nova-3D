@@ -74,7 +74,6 @@
 //!   clone a texture to share its CPU pixels and GPU resource.
 //! - no frustum culling (the GPU clips triangles anyway — perf only, not looks)
 
-#[cfg(feature = "gpu")]
 mod inner {
     use nova3d_render::backend::Backend;
     use nova3d_scene::camera::Camera;

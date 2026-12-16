@@ -67,6 +67,9 @@ pub mod cvars;
 pub mod dedup;
 // --- Crates extraídos (etapa 3): reexportados con la misma forma pública. ---
 pub use nova3d_ecs::{dep_graph, dirty_transform, ecs, events, plugins, scheduler};
+// Backend GPU en su propio crate (etapa 5); mismo espacio de nombres.
+#[cfg(feature = "gpu")]
+pub use nova3d_gpu as gpu_backend;
 
 pub mod diagnostics;
 pub use nova3d_math::dual_quat;
@@ -81,7 +84,6 @@ pub mod game;
 pub mod gameplay;
 pub use nova3d_math::geom;
 pub mod gizmo;
-pub mod gpu_backend;
 pub mod hardening;
 pub mod hierarchy;
 pub mod i18n;

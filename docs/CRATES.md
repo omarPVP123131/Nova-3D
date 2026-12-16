@@ -43,7 +43,7 @@ nova3d (facade, raíz) ──► nova3d-core ──► nova3d-math
 | 2 | ✅ HECHA | — | — |
 | 3 | ✅ HECHA (hierarchy se queda en el facade: puente con `scene::Transform`) | — | — |
 | 4 | ✅ HECHA (+ `nova3d-scene` nuevo; world_render/multi_camera quedan en facade por ecs/showcase) | — | — |
-| 5 | `nova3d-gpu` | gpu_backend (dividido antes, ver MEJORAS) | alto (wgpu/ash, paridad de píxeles) |
+| 5 | ✅ HECHA (extraído ÍNTEGRO; la división interna en shaders/types/batch/backend quedó pendiente — ver MEJORAS #3) | — | — |
 | 6 | `nova3d-gameplay` | game/gameplay/ai/physics/… (opcional) | alto (¿es motor o es juego? decidir) |
 
 Criterio de corte de cada etapa: batería completa en verde **más** el
