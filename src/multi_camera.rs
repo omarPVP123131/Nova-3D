@@ -41,14 +41,14 @@ mod tests {
     fn two_viewports_fill_output() {
         let (scene, _) = showcase_scene(4.0 / 3.0);
         let cam_a = Camera::new(
-            crate::math::Vec3::new(0.0, 2.0, 8.0),
-            crate::math::Vec3::ZERO,
+            nova3d_math::Vec3::new(0.0, 2.0, 8.0),
+            nova3d_math::Vec3::ZERO,
             1.0,
             1.0,
         );
         let cam_b = Camera::new(
-            crate::math::Vec3::new(5.0, 2.0, 0.0),
-            crate::math::Vec3::ZERO,
+            nova3d_math::Vec3::new(5.0, 2.0, 0.0),
+            nova3d_math::Vec3::ZERO,
             1.0,
             1.0,
         );

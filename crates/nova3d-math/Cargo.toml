@@ -1,0 +1,11 @@
+[package]
+name = "nova3d-math"
+version = "0.1.0"
+edition = "2021"
+authors = ["Nova 3D"]
+description = "Math for Nova 3D — vectors, matrices, quaternions, curves"
+license = "MIT"
+
+[lib]
+name = "nova3d_math"
+path = "src/lib.rs"

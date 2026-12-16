@@ -4,7 +4,7 @@
 use crate::color::Color;
 use crate::light::Light;
 use crate::material::Material;
-use crate::math::Vec3;
+use nova3d_math::Vec3;
 
 /// Evaluate direct lighting for a single fragment.
 ///

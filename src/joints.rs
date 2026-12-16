@@ -1,7 +1,7 @@
 //! Distance constraints / joints (roadmap M9-124): iterative position-based
 //! solvers for simple ragdolls, ropes and cloth.
 
-use crate::math::Vec3;
+use nova3d_math::Vec3;
 
 /// Solve a distance constraint between two points. Returns corrected positions
 /// that bring them to `rest_length` apart, scaled by `stiffness` in `[0, 1]`.

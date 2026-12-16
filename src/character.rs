@@ -15,7 +15,7 @@
 
 use crate::color::Color;
 use crate::material::Material;
-use crate::math::{Quat, Vec3};
+use nova3d_math::{Quat, Vec3};
 use crate::primitives;
 use crate::scene::{Object, Scene, Transform};
 

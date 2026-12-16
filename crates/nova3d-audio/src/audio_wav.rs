@@ -119,8 +119,8 @@ pub fn wav_to_channel(wav: &WavData) -> Channel {
 
 /// Create a spatial audio source (attenuates with distance).
 pub fn spatial_volume(
-    listener: crate::math::Vec3,
-    source: crate::math::Vec3,
+    listener: nova3d_math::Vec3,
+    source: nova3d_math::Vec3,
     max_range: f32,
 ) -> f32 {
     let dist = (source - listener).length();
@@ -168,7 +168,7 @@ mod tests {
 
     #[test]
     fn spatial_volume_attenuates() {
-        use crate::math::Vec3;
+        use nova3d_math::Vec3;
         let near = spatial_volume(Vec3::ZERO, Vec3::new(1.0, 0.0, 0.0), 10.0);
         let far = spatial_volume(Vec3::ZERO, Vec3::new(9.0, 0.0, 0.0), 10.0);
         let out = spatial_volume(Vec3::ZERO, Vec3::new(15.0, 0.0, 0.0), 10.0);

@@ -3,7 +3,7 @@
 //! positions, normals, UVs and triangle indices. Handles the most common
 //! single-mesh `.glb` files exported by Blender, etc.
 
-use crate::math::Vec2;
+use nova3d_math::Vec2;
 use crate::mesh::{Mesh, Vertex};
 use std::path::Path;
 
@@ -371,12 +371,12 @@ fn extract_mesh(json: &serde_lite::Json, bin: &[u8]) -> Result<Mesh, String> {
             .as_ref()
             .and_then(|n| {
                 if i * 3 + 2 < n.len() {
-                    Some(crate::math::Vec3::new(n[i * 3], n[i * 3 + 1], n[i * 3 + 2]))
+                    Some(nova3d_math::Vec3::new(n[i * 3], n[i * 3 + 1], n[i * 3 + 2]))
                 } else {
                     None
                 }
             })
-            .unwrap_or(crate::math::Vec3::UP);
+            .unwrap_or(nova3d_math::Vec3::UP);
         let uv = uvs
             .as_ref()
             .and_then(|u| {
@@ -387,7 +387,7 @@ fn extract_mesh(json: &serde_lite::Json, bin: &[u8]) -> Result<Mesh, String> {
                 }
             })
             .unwrap_or(Vec2::ZERO);
-        vertices.push(Vertex::new(crate::math::Vec3::new(px, py, pz), normal, uv));
+        vertices.push(Vertex::new(nova3d_math::Vec3::new(px, py, pz), normal, uv));
     }
 
     let mut mesh = Mesh::new(vertices, indices);
@@ -495,10 +495,10 @@ mod tests {
 
         let mesh = parse_glb(&glb).unwrap();
         assert_eq!(mesh.vertices.len(), 3);
-        assert_eq!(mesh.vertices[0].position, crate::math::Vec3::ZERO);
+        assert_eq!(mesh.vertices[0].position, nova3d_math::Vec3::ZERO);
         assert_eq!(
             mesh.vertices[1].position,
-            crate::math::Vec3::new(1.0, 0.0, 0.0)
+            nova3d_math::Vec3::new(1.0, 0.0, 0.0)
         );
     }
 }

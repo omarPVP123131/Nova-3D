@@ -5,7 +5,7 @@
 //! building blocks a 3D action / FPS game uses.
 
 use crate::ecs::World;
-use crate::math::{Quat, Vec3};
+use nova3d_math::{Quat, Vec3};
 use crate::{Camera, Transform};
 
 // ---- Input ---------------------------------------------------------------

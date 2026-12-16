@@ -1572,17 +1572,30 @@ name = "nova3d"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
- "cpal",
  "gltf",
  "image",
  "minifb",
  "naga",
+ "nova3d-audio",
+ "nova3d-math",
  "pollster",
  "proptest",
  "rayon",
  "wgpu",
  "zip",
 ]
+
+[[package]]
+name = "nova3d-audio"
+version = "0.1.0"
+dependencies = [
+ "cpal",
+ "nova3d-math",
+]
+
+[[package]]
+name = "nova3d-math"
+version = "0.1.0"
 
 [[package]]
 name = "num-bigint"

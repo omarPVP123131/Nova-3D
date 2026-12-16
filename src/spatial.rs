@@ -1,7 +1,7 @@
 //! Spatial hash grid (roadmap M1-18): bucket entities by cell for fast
 //! neighborhood queries (broadphase, spatial audio, influence maps).
 
-use crate::math::Vec3;
+use nova3d_math::Vec3;
 use std::collections::HashMap;
 
 #[derive(Clone, Debug)]

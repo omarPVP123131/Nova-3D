@@ -3,7 +3,7 @@
 use crate::color::Color;
 use crate::light::Light;
 use crate::material::Material;
-use crate::math::{Mat4, Quat, Vec3};
+use nova3d_math::{Mat4, Quat, Vec3};
 use crate::mesh::Mesh;
 
 /// Translation + rotation (quaternion) + scale, decomposed for easy editing.

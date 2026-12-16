@@ -1,7 +1,7 @@
 //! Surface materials: albedo, optional diffuse texture, specular highlight.
 
 use crate::color::Color;
-use crate::math::Vec2;
+use nova3d_math::Vec2;
 use crate::texture::{FilterMode, Texture};
 
 /// When lighting is evaluated.

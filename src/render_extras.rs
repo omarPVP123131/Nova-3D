@@ -3,7 +3,7 @@
 //! SSAO (M4-60), motion blur (M4-62), parallax mapping (M3-45).
 
 use crate::framebuffer::Framebuffer;
-use crate::math::Vec2;
+use nova3d_math::Vec2;
 
 // ---- Depth pre-pass concept (M2-26) ----
 

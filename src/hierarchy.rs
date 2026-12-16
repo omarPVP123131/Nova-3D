@@ -2,7 +2,7 @@
 //! transform, composed with their own local transform.
 
 use crate::ecs::{Entity, World};
-use crate::math::Mat4;
+use nova3d_math::Mat4;
 
 /// Local transform relative to the parent (absolute if no parent).
 #[derive(Clone, Debug, Default)]

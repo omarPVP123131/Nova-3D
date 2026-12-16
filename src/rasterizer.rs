@@ -8,7 +8,7 @@ use crate::color::Color;
 use crate::framebuffer::Pixel;
 use crate::light::Light;
 use crate::material::{Material, ShadeMode};
-use crate::math::{Mat4, Vec2, Vec3, Vec4};
+use nova3d_math::{Mat4, Vec2, Vec3, Vec4};
 use crate::shader::{shade_lighting, shade_lighting_with_visibility};
 
 /// Shadow context passed into the rasterizer for inline shadow computation.

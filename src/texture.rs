@@ -3,7 +3,7 @@
 //! without any external assets, and real images can be loaded from disk.
 
 use crate::color::Color;
-use crate::math::Vec2;
+use nova3d_math::Vec2;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};

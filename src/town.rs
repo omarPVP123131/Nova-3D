@@ -8,7 +8,7 @@
 
 use crate::color::Color;
 use crate::material::Material;
-use crate::math::Vec3;
+use nova3d_math::Vec3;
 use crate::pathfinding::Grid;
 use crate::primitives;
 use crate::scene::{Object, Scene, Transform};

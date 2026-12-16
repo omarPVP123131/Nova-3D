@@ -1,6 +1,6 @@
 //! Inverse kinematics (roadmap M9-126): a 2-bone IK solver in 3D.
 
-use crate::math::Vec3;
+use nova3d_math::Vec3;
 
 /// Solve a 2-bone IK chain so the end-effector reaches `target`.
 /// Returns the new middle-joint and end-effector positions.

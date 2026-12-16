@@ -1,7 +1,7 @@
 //! Picking / raycasting (roadmap M6-88): screen-to-world rays and ray-vs-AABB
 //! / ray-vs-sphere intersection for object selection.
 
-use crate::math::{Mat4, Vec3, Vec4};
+use nova3d_math::{Mat4, Vec3, Vec4};
 
 /// Unproject a screen pixel to a world-space ray (origin, normalized direction).
 pub fn screen_to_ray(vp: &Mat4, x: f32, y: f32, width: f32, height: f32) -> Option<(Vec3, Vec3)> {

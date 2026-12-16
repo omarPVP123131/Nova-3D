@@ -4,7 +4,7 @@
 //! M11-151/152/153/160, M12-164/165/168).
 
 use crate::framebuffer::Framebuffer;
-use crate::math::Vec3;
+use nova3d_math::Vec3;
 
 // ===== NETWORKING (M9-136) =====
 
@@ -171,7 +171,7 @@ pub fn draw_list(fb: &mut Framebuffer, items: &[&str], x: i32, y: i32, color: [u
 // ===== WORLD-SPACE UI (M10-146) =====
 
 /// Project a world position to screen for world-space UI placement.
-pub fn world_to_screen(world: Vec3, vp: &crate::math::Mat4, w: f32, h: f32) -> Option<(i32, i32)> {
+pub fn world_to_screen(world: Vec3, vp: &nova3d_math::Mat4, w: f32, h: f32) -> Option<(i32, i32)> {
     crate::debug_lines::project(vp, world, w, h)
 }
 

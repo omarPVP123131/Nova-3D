@@ -1,7 +1,7 @@
 //! Instancing helpers (roadmap M6-84): collect many world transforms that share
 //! a mesh, so the renderer can batch them into one draw.
 
-use crate::math::Mat4;
+use nova3d_math::Mat4;
 
 /// A batch of instance transforms for a single shared mesh.
 #[derive(Default)]

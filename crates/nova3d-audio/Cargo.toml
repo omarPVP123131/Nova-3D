@@ -1,0 +1,20 @@
+[package]
+name = "nova3d-audio"
+version = "0.1.0"
+edition = "2021"
+authors = ["Nova 3D"]
+description = "Audio for Nova 3D — channels, WAV and cpal output"
+license = "MIT"
+
+[lib]
+name = "nova3d_audio"
+path = "src/lib.rs"
+
+[features]
+default = []
+# Salida real por cpal; sin ella, el crate compila solo mezcla y WAV.
+output = ["dep:cpal"]
+
+[dependencies]
+nova3d-math = { path = "../nova3d-math" }
+cpal = { version = "0.15", optional = true }

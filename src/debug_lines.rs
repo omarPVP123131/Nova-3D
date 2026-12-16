@@ -3,7 +3,7 @@
 
 use crate::camera::Camera;
 use crate::framebuffer::Framebuffer;
-use crate::math::{Mat4, Vec3, Vec4};
+use nova3d_math::{Mat4, Vec3, Vec4};
 
 /// A list of colored 3D line segments to overlay.
 #[derive(Clone, Debug, Default)]

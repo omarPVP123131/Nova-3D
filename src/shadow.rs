@@ -2,10 +2,10 @@
 //! light-space depth pass + postprocess shadow factor with PCF softening.
 
 use crate::framebuffer::Framebuffer;
-use crate::math::{Mat4, Vec4};
+use nova3d_math::{Mat4, Vec4};
 
 /// Reconstruct the world-space position of a pixel from camera depth + inverse VP.
-fn reconstruct_world_pos(inv_vp: &Mat4, ndc_x: f32, ndc_y: f32, depth: f32) -> crate::math::Vec3 {
+fn reconstruct_world_pos(inv_vp: &Mat4, ndc_x: f32, ndc_y: f32, depth: f32) -> nova3d_math::Vec3 {
     let ndc_z = depth * 2.0 - 1.0;
     let clip = inv_vp.transform_vec4(Vec4::new(ndc_x, ndc_y, ndc_z, 1.0));
     clip.persp_div()
@@ -92,7 +92,7 @@ pub fn apply_shadows(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::math::Vec3;
+    use nova3d_math::Vec3;
     use crate::primitives;
     use crate::{Camera, Material, Object, Renderer, Scene, Transform};
 

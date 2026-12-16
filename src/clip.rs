@@ -4,7 +4,7 @@
 //! plane is split cleanly — no "stretched to infinity" artifacts.
 
 use crate::color::Color;
-use crate::math::{Vec2, Vec3, Vec4};
+use nova3d_math::{Vec2, Vec3, Vec4};
 
 /// A vertex carrying everything the rasterizer/fragment stages need, in clip
 /// space (so it can be clipped before the perspective divide).

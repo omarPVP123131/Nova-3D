@@ -27,7 +27,7 @@ impl Prefab {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::math::Vec3;
+    use nova3d_math::Vec3;
     use crate::{serialize::Name, Transform};
 
     #[test]

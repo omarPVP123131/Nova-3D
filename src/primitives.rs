@@ -1,7 +1,7 @@
 //! Procedural mesh generators so the engine renders without external assets.
 
-use crate::math::PI;
-use crate::math::{Vec2, Vec3};
+use nova3d_math::PI;
+use nova3d_math::{Vec2, Vec3};
 use crate::mesh::{Mesh, Vertex};
 
 /// An axis-aligned cube centered at the origin.

@@ -2,7 +2,7 @@
 //! fully outside the camera frustum — a big visibility/perf win that must not
 //! change a single visible pixel (so the golden hash is preserved).
 
-use crate::math::{Mat4, Vec3, Vec4};
+use nova3d_math::{Mat4, Vec3, Vec4};
 
 /// World-space AABB of a mesh after `model` — **zero allocation** version.
 pub fn mesh_aabb_world(mesh: &crate::mesh::Mesh, model: &Mat4) -> (Vec3, Vec3) {

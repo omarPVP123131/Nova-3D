@@ -5,7 +5,7 @@
 //! programmatically — no mouse/window required.
 
 use crate::ecs::{Entity, World};
-use crate::math::Vec3;
+use nova3d_math::Vec3;
 use crate::pathfinding::{astar, Grid, PathFollower};
 use crate::Transform;
 

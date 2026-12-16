@@ -1,7 +1,7 @@
 //! Dirty-flag transforms (roadmap M1-16): cache the world matrix and only
 //! recompute when position/rotation/scale change.
 
-use crate::math::{Mat4, Quat, Vec3};
+use nova3d_math::{Mat4, Quat, Vec3};
 
 #[derive(Clone, Debug)]
 pub struct DirtyTransform {

@@ -1,6 +1,6 @@
 //! Pinhole perspective / orthographic camera.
 
-use crate::math::{Mat4, Vec3};
+use nova3d_math::{Mat4, Vec3};
 
 #[derive(Clone, Debug)]
 pub struct Camera {

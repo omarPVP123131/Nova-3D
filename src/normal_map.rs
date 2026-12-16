@@ -1,7 +1,7 @@
 //! Normal mapping (roadmap M3-44): perturb a surface normal by a tangent-space
 //! normal sampled from a normal map.
 
-use crate::math::Vec3;
+use nova3d_math::Vec3;
 
 /// `ts_normal` is the tangent-space normal already unpacked to `[-1, 1]`.
 /// `tangent` and `bitangent` plus the geometric `normal` form the TBN basis.

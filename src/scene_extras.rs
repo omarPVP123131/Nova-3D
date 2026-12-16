@@ -2,7 +2,7 @@
 //! Scene extras: BVH (M6-82), occlusion culling (M6-81),
 //! world partition (M6-87), tessellation (M1-20).
 
-use crate::math::Vec3;
+use nova3d_math::Vec3;
 use crate::mesh::Vertex;
 
 // ---- BVH (M6-82) ----
@@ -184,7 +184,7 @@ mod tests {
 
     #[test]
     fn tessellation_produces_4_subtriangles() {
-        let v = Vertex::new(Vec3::ZERO, Vec3::UP, crate::math::Vec2::ZERO);
+        let v = Vertex::new(Vec3::ZERO, Vec3::UP, nova3d_math::Vec2::ZERO);
         let tris = subdivide_triangle(v, v, v, 1);
         assert_eq!(tris.len(), 4);
     }

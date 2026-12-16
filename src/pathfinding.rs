@@ -5,7 +5,7 @@
 //! distance and no corner-cutting through obstacles.
 
 use crate::ecs::World;
-use crate::math::Vec3;
+use nova3d_math::Vec3;
 use crate::{Transform, Velocity3D};
 use std::cmp::{Ordering, Reverse};
 use std::collections::{BinaryHeap, HashMap, HashSet};

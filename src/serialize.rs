@@ -5,7 +5,7 @@
 //! restored into a fresh world. No external dependency.
 
 use crate::ecs::World;
-use crate::math::{Quat, Vec3};
+use nova3d_math::{Quat, Vec3};
 use crate::Transform;
 
 /// A named entity (used as the key for serialization).

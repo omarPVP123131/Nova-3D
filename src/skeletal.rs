@@ -1,7 +1,7 @@
 //! Skeletal animation / skinning (roadmap M9-125): bone hierarchy, skin matrix
 //! computation and vertex skinning — all testable without a GPU.
 
-use crate::math::{Mat4, Vec3};
+use nova3d_math::{Mat4, Vec3};
 
 /// A bone with a parent index and a local-space bind transform.
 #[derive(Clone, Debug)]

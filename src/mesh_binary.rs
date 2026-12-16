@@ -1,6 +1,6 @@
 //! Own binary mesh format `.nova` (roadmap M5-69): compact save/load of a mesh.
 
-use crate::math::{Vec2, Vec3};
+use nova3d_math::{Vec2, Vec3};
 use crate::mesh::{Mesh, Vertex};
 
 fn wu32(out: &mut Vec<u8>, v: u32) {

@@ -2,7 +2,7 @@
 //! Embedded binary buffer only; no material/image decoding or renderer integration.
 //! Rejects unsupported cases instead of silently displaying a wrong model.
 use crate::animation_pose::{self, Interpolation, Key, LocalPose, NodeChannels, Track};
-use crate::math::{Mat4, Quat, Vec3};
+use nova3d_math::{Mat4, Quat, Vec3};
 use gltf::{animation::util::ReadOutputs, buffer::Source, mesh::Mode, scene::Transform};
 
 #[derive(Clone, Debug)]

@@ -6,7 +6,7 @@
 
 use crate::ecs::{Entity, World};
 use crate::gameplay::FpsController;
-use crate::math::Vec3;
+use nova3d_math::Vec3;
 use crate::{Input, Time, Transform};
 
 /// Linear velocity (m/s).

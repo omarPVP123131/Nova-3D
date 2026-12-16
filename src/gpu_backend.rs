@@ -79,7 +79,7 @@ mod inner {
     use crate::backend::Backend;
     use crate::camera::Camera;
     use crate::framebuffer::Framebuffer;
-    use crate::math::Mat4;
+    use nova3d_math::Mat4;
     use crate::scene::Scene;
     use crate::texture::{FilterMode, Texture};
     use std::collections::{HashMap, HashSet};

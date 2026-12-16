@@ -1,7 +1,7 @@
 //! Triangle mesh container: positions, normals and texture coordinates.
 
-use crate::math::Vec2;
-use crate::math::Vec3;
+use nova3d_math::Vec2;
+use nova3d_math::Vec3;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Vertex {

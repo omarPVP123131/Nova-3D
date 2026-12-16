@@ -2,7 +2,7 @@
 //!
 //! This does not load glTF, retarget rigs, skin normals or integrate a renderer.
 //! Nodes must be parent-before-child and include intermediary non-joint nodes.
-use crate::math::{Mat4, Quat, Vec3};
+use nova3d_math::{Mat4, Quat, Vec3};
 
 #[derive(Clone, Copy, Debug)]
 pub struct LocalPose {

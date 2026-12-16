@@ -4,7 +4,7 @@
 //! provides the classic seek/flee/arrive helpers for unit movement.
 
 use crate::ecs::{Entity, World};
-use crate::math::Vec3;
+use nova3d_math::Vec3;
 
 /// Result of ticking a behavior node.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

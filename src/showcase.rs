@@ -1,7 +1,7 @@
 //! Built-in showcase scene — shared by the demo binary and the test suite so
 //! that visual regression tests render exactly what users see.
 
-use crate::math::{radians, Quat, Vec3};
+use nova3d_math::{radians, Quat, Vec3};
 use crate::primitives;
 use crate::texture::{FilterMode, Texture};
 use crate::{Camera, Color, Light, Material, Object, Scene, Transform};

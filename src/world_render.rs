@@ -5,7 +5,7 @@
 //! meshes/materials here.)
 
 use crate::ecs::World;
-use crate::math::Mat4;
+use nova3d_math::Mat4;
 use crate::{Camera, Framebuffer, Material, Mesh, Object, Renderer, Scene};
 
 /// A renderable entity: mesh + material + world transform.

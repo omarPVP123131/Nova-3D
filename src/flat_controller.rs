@@ -6,7 +6,7 @@
 //! wall clearance. This does not integrate with `physics`/ECS or implement
 //! height, gravity, slopes, moving obstacles, or initial-overlap recovery.
 
-use crate::math::Vec3;
+use nova3d_math::Vec3;
 
 /// World-space rectangle ordered as [min_x, max_x, min_z, max_z].
 pub type Rect = [f32; 4];

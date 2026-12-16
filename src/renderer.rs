@@ -6,7 +6,7 @@ use crate::clip::{clip_triangle, triangle_fully_inside, ClipVertex};
 use crate::color::Color;
 use crate::framebuffer::Framebuffer;
 use crate::material::{Material, ShadeMode};
-use crate::math::Vec4;
+use nova3d_math::Vec4;
 use crate::rasterizer::{project, rasterize_band_with_mips, SetupTri, ShadowCtx};
 use crate::scene::Scene;
 use crate::shader::shade_lighting;
@@ -25,7 +25,7 @@ pub struct SoftwareBackend {
     pub shadow_map: Option<Vec<f32>>,
     pub shadow_width: u32,
     pub shadow_height: u32,
-    pub shadow_vp: Option<crate::math::Mat4>,
+    pub shadow_vp: Option<nova3d_math::Mat4>,
     pub shadow_bias: f32,
     pub shadow_pcf: u32,
     pub shadow_darkness: f32,

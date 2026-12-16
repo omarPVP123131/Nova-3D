@@ -4,7 +4,7 @@
 
 #[cfg(test)]
 mod tests {
-    use crate::math::Vec3;
+    use nova3d_math::Vec3;
     use crate::primitives;
     use crate::{Camera, Material, Object, Renderer, Scene, Transform, World};
 

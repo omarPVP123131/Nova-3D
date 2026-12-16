@@ -1,7 +1,7 @@
 //! Light sources for the shading pipeline.
 
 use crate::color::Color;
-use crate::math::Vec3;
+use nova3d_math::Vec3;
 
 #[derive(Clone, Debug)]
 pub enum Light {
