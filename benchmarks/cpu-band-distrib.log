@@ -1,0 +1,18 @@
+--- experimento RECHAZADO: reparto estable de triángulos por banda (2026-11-29) ---
+Idea: cada banda paralela (band_height=32 → 8 bandas a 320x240) iteraba
+TODOS los SetupTri y repetía el descarte por bbox 8× por triángulo;
+repartir por prefijos elimina 7/8 de ese trabajo.
+Implementado (2 variantes: Vec por banda con clones; buffer único con
+offsets por prefijo y movimiento). Bit-exacto en ambas (hashes
+idénticos), pero MÁS LENTO:
+  scene=geometry   5.1-5.8 ms → 8.6-9.3 ms  (~+65%)  21120 tris
+  scene=showcase_gouraud 3.8-4.5 → 4.4-4.7 (~+12%)
+  scene=showcase   8.2-9.5   → 9.1-9.6   (~+8%)
+Lectura honesta: el descarte repetido era un escaneo lineal cache-hot,
+casi gratis (mismo array caliente, muy predecible). El reparto añade
+~3 pasadas de memcpy (~4 MB/frame: dummy-fill + drain + colocación
+dispersa), divisiones enteras y escrituras no secuenciales: neto negativo.
+Conclusión: la frontera real del renderizador CPU NO está en el setup
+por triángulo sino en el inner loop por píxel (interpolación, z-test,
+muestreo). El setup ya quedó optimizado de verdad por el vertex stage
+deduplicado (cpu-vertex-stage.log: gouraud −19%).

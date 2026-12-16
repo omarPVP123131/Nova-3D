@@ -66,6 +66,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   README gana la sección Workspace, ARQUITECTURA se reescribe al
   workspace de 8 crates, y tools/check_docs.py (linter de Markdown)
   entra al CI.
+- Experimento medido y RECHAZADO con registro (benchmarks/cpu-band-
+  distrib.log): repartir los triángulos por banda paralela es bit-exacto
+  pero sale negativo (+65 % en la escena densa) — el descarte repetido
+  por banda era cache-hot y casi gratis. Frontera real identificada: el
+  inner loop por píxel.
   verificada (hashes del arnés idénticos) y demo type-check verde.
 
 ### Core fixes — ECS and Arena
