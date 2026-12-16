@@ -6,7 +6,7 @@ cores with [`rayon`](https://docs.rs/rayon) — no OpenGL, no Vulkan required.
 
 An **optional GPU backend** (`gpu` feature) built on [wgpu](https://wgpu.rs) 22
 (Vulkan/DX12/Metal) is also available for the same scenes; see
-[`GPU_TESTING.md`](GPU_TESTING.md).
+[`GPU_TESTING.md`](docs/GPU_TESTING.md).
 
 It is structured as a small game-engine-style library plus a demo binary.
 
@@ -32,6 +32,28 @@ It is structured as a small game-engine-style library plus a demo binary.
 | **Output** | Renders to an in-memory framebuffer and saves PNGs |
 
 ---
+
+## Workspace
+
+The engine is a **Cargo workspace of 8 crates** behind a compatibility
+facade (`nova3d`, in `src/`, which only re-exports — public paths are
+unchanged):
+
+| Crate | Contents |
+|---|---|
+| `nova3d-math` | vectors, matrices, quaternions, dual quats, curves, easing, geometry |
+| `nova3d-core` | color, meshes, textures, materials, primitives, noise, `mesh_binary` |
+| `nova3d-scene` | `Scene`/`Object`/`Transform`, cameras, lights |
+| `nova3d-render` | the whole CPU pipeline: rasterizer, framebuffer, clip, shadows, fog, retro style, postprocess, batching |
+| `nova3d-assets` | GLTF/GLB (static + animated via feature), OBJ, atlases, VFS |
+| `nova3d-ecs` | world, queries, systems, scheduling, events |
+| `nova3d-gpu` | the wgpu backend (kept out of `default-members`: daily builds skip ash) |
+| `nova3d-audio` | channels, WAV, cpal output (feature) |
+
+`src/` also hosts the **game layer** (gameplay, ai, physics, editor,
+showcase and the `nova3d` binary) pending the final workspace stage.
+See [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) and
+[`docs/CRATES.md`](docs/CRATES.md).
 
 ## ECS migration note
 
@@ -187,7 +209,7 @@ nova3d/
 Nova 3D is guarded by five layers: **unit**, **property** (`proptest`),
 **integration/stress**, **performance budgets**, and **visual regression +
 determinism** (golden FNV hash of the showcase frame). See
-[`TESTING.md`](TESTING.md) for the full strategy.
+[`TESTING.md`](docs/TESTING.md) for the full strategy.
 
 ```bash
 cargo test --release                 # ~40 tests, a few seconds

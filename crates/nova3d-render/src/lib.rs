@@ -45,3 +45,7 @@ pub use nova3d_scene::scene::{Object, Scene, Transform};
 pub use backend::{Backend, RenderMode};
 pub use framebuffer::{Framebuffer, Pixel};
 pub use renderer::{Renderer, SoftwareBackend};
+pub mod arena;
+pub mod framegraph;
+pub mod skeletal;
+pub mod static_batching;

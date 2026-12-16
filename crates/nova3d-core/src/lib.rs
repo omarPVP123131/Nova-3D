@@ -7,3 +7,8 @@ pub mod material;
 pub mod primitives;
 pub mod mesh;
 pub mod texture;
+pub mod dedup;
+pub mod mesh_binary;
+pub mod noise;
+pub mod normal_map;
+pub mod procedural;

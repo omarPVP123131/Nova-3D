@@ -32,28 +32,25 @@
 
 // --- Crates extraídos (etapa 2): reexportados con la misma forma pública. ---
 // nova3d-core: tipos de escena nucleares (color, mallas, texturas, material).
-pub use nova3d_core::{color, material, mesh, texture};
+pub use nova3d_core::{color, dedup, material, mesh, mesh_binary, noise, normal_map, procedural, texture};
 // nova3d-assets: carga de assets (GLTF/GLB, OBJ, atlas, vfs, IK de poses).
-pub use nova3d_assets::{animation_pose, atlas, gltf, ik, joints, obj, vfs};
+pub use nova3d_assets::{animation_pose, asset_extras, asset_validation, assets, atlas, gltf, ik, joints, obj, vfs};
 #[cfg(feature = "animated-gltf")]
 pub use nova3d_assets::animated_gltf;
 
 // --- Crates extraídos (etapa 4): reexportados con la misma forma pública. ---
 pub use nova3d_core::primitives;
-pub use nova3d_scene::{camera, light, scene};
+pub use nova3d_scene::{camera, light, scene, scene_extras, subscene};
 pub use nova3d_render::{
-    anisotropic, backend, budget, clip, color_space, culling, debug_lines,
-    fog, framebuffer, hdr, instancing, light_shadows, lod, picking,
-    pipeline_extras, pool, postprocess, quality, r2t, rasterizer,
-    render_extras, renderer, retro_style, shadow, shader, sorting,
+    anisotropic, arena, backend, budget, clip, color_space, culling,
+    debug_lines, fog, framebuffer, framegraph, hdr, instancing,
+    light_shadows, lod, picking, pipeline_extras, pool, postprocess,
+    quality, r2t, rasterizer, render_extras, renderer, retro_style,
+    shadow, shader, skeletal, sorting, static_batching,
 };
 
 pub mod actions;
 pub mod ai;
-pub mod arena;
-pub mod asset_extras;
-pub mod asset_validation;
-pub mod assets;
 // Audio vive en su propio crate; se reexporta con la misma forma pública.
 pub use nova3d_audio::audio;
 #[cfg(feature = "audio")]
@@ -64,7 +61,6 @@ pub mod character;
 pub mod config;
 pub use nova3d_math::curves;
 pub mod cvars;
-pub mod dedup;
 // --- Crates extraídos (etapa 3): reexportados con la misma forma pública. ---
 pub use nova3d_ecs::{dep_graph, dirty_transform, ecs, events, plugins, scheduler};
 // Backend GPU en su propio crate (etapa 5); mismo espacio de nombres.
@@ -78,7 +74,6 @@ pub mod editor;
 pub mod errors;
 pub mod final_systems;
 pub mod flat_controller;
-pub mod framegraph;
 pub mod fx_script;
 pub mod game;
 pub mod gameplay;
@@ -91,11 +86,8 @@ pub mod logging;
 pub mod macros;
 pub use nova3d_math as math;
 pub mod menu_nav;
-pub mod mesh_binary;
 pub mod more_systems;
 pub mod multi_camera;
-pub mod noise;
-pub mod normal_map;
 pub mod particles;
 pub mod pathfinding;
 pub mod perf_ci;
@@ -103,18 +95,13 @@ pub mod physics;
 pub mod prefab;
 pub mod procgen;
 pub mod town;
-pub mod procedural;
 pub mod scaffold;
-pub mod scene_extras;
 pub mod scene_fsm;
 pub mod scripting;
 pub mod serialize;
 pub mod showcase;
-pub mod skeletal;
 pub mod spatial;
-pub mod static_batching;
 pub mod strategy;
-pub mod subscene;
 pub mod text;
 pub mod ui;
 pub mod undo;

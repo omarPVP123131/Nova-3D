@@ -15,3 +15,6 @@ pub mod animation_pose;
 
 #[cfg(feature = "animated-gltf")]
 pub mod animated_gltf;
+pub mod asset_extras;
+pub mod asset_validation;
+pub mod assets;

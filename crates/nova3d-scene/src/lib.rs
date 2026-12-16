@@ -9,3 +9,5 @@ pub mod scene;
 pub use camera::Camera;
 pub use light::Light;
 pub use scene::{Object, Scene, Transform};
+pub mod scene_extras;
+pub mod subscene;

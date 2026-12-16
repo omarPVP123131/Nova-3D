@@ -19,6 +19,7 @@ id_rsa
 /ci_smoke.png
 /render.png
 *.log
+!benchmarks/*.log
 # Local configuration and credentials; ignored files are not removed from history.
 !.env.example
 .ssh/

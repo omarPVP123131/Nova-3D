@@ -1,89 +1,99 @@
 # Arquitectura de Nova 3D
 
-Mapa del motor por capas. Las descripciones de una línea son orientativas
-(el nombre y las dependencias medidas mandan); el uso real verificado por
-la demo está en `docs/CRATES.md` y en el repositorio de la demo.
-
-## Capas y módulos
-
-### 1. Núcleo matemático — crate `nova3d-math`
-`math/{vec,mat4,quat}` · `dual_quat` · `curves` · `easing` · `geom`
-Cero dependencias internas. Consumido por 55+ módulos del motor.
-Tipos planos reexportados (`nova3d_math::Vec3`).
-
-### 2. Escena y materiales (crate facade `nova3d`)
-`scene` · `scene_extras` · `subscene` · `mesh` · `mesh_binary` ·
-`primitives` · `procedural` · `material` · `texture` · `atlas` ·
-`color` · `color_space` · `normal_map` · `noise` · `shader` · `obj` ·
-`hdr` · `fog` · `retro_style` · `light` · `camera` · `multi_camera` ·
-`transform` (en scene) · `prefab` · `serialize`
-El grafo que consumen los backends: `Scene` → `Object`/`Transform` +
-`Material`/`Texture` + `Light` + `Camera`.
-
-### 3. Render CPU (`backend` = SoftwareBackend)
-`rasterizer` (605 líneas: rasterización software) · `renderer` ·
-`render_extras` · `pipeline_extras` · `world_render` · `framebuffer` ·
-`sorting` · `culling` · `instancing` · `static_batching` · `pool` ·
-`budget` · `quality` · `postprocess` · `r2t` (render-to-texture) ·
-`shadow` · `light_shadows` · `picking` · `debug_lines` · `lod` ·
-`anisotropic` · `skeletal` (poses software)
-Camino por defecto (`feature software-render`): sin GPU, base de la
-paridad CPU/GPU que la demo verifica por capturas.
-
-### 4. Render GPU
-`gpu_backend` — **3.349 líneas**, único archivo grande del motor
-(wgpu 22 + bytemuck + pollster → ash/vulkan). Feature `gpu`.
-Candidato declarado a dividirse (ver `docs/MEJORAS.md`).
-
-### 5. Assets / GLTF
-`gltf` · `animated_gltf` (feature `animated-gltf`) · `animation_pose` ·
-`joints` · `assets` · `asset_extras` · `asset_validation` · `vfs`
-Carga de GLB estático y animado (la demo de manos lo ejercita).
-
-### 6. Audio — crate `nova3d-audio`
-`audio` (canales/mezcla) · `audio_wav` (WAV) · `audio_out`
-(feature `output` → cpal). La demo lo usa con `audio::Channel` y
-`AudioOutput`.
-
-### 7. ECS
-`ecs/{world,entity,query,storage,system,bundle}` · `hierarchy` ·
-`dirty_transform` · `dep_graph` · `scheduler` · `events` · `plugins`
-Nota de migración ECS en el README raíz.
-
-### 8. Juego y herramientas
-`game` · `gameplay` · `character` · `physics` · `ai` · `pathfinding` ·
-`spatial` · `ik` · `flat_controller` · `actions` · `final_systems` ·
-`more_systems` · `scene_fsm` · `scripting` · `fx_script` · `cvars` ·
-`config` · `editor` · `gizmo` · `undo` · `menu_nav` · `ui` · `text` ·
-`i18n` · `town` · `scaffold` · `procgen` · `particles` · `blend` ·
-`clip` · `strategy` · `showcase` (binario de ejemplo)
-
-### 9. Plataforma
-`errors` (NovaError: Display + std::error::Error) · `logging` ·
-`diagnostics` · `perf_ci` · `hardening` · `macros`
-
-## Flujo de render
+Motor 3D en Rust organizado como **workspace de 8 crates** con un crate
+facade (`nova3d`) que preserva la API pública histórica. Las direcciones
+de dependencia son acíclicas y de una sola vía.
 
 ```
-Scene ──culling/sorting/batching──► backend CPU (rasterizer → framebuffer
-      │                             └─ postprocess · fog · retro_style)
-      └─feature gpu──► gpu_backend (wgpu) ── swapchain
-Assets (GLB/WAV/JPEG) alimentan la escena; ECS mueve transforms.
+                    nova3d-math (hoja: vec, mat4, quat, dual_quat,
+                                  curves, easing, geom)
+                         ▲            ▲            ▲
+        ┌────────────────┘            │            └──────────┐
+  nova3d-core ── color, mesh, texture,│material, primitives,   │
+        ▲       mesh_binary, noise,   │              ┌─────────┤
+        │       normal_map, dedup,    │              │         │
+        │       procedural            │              │         │
+        │                             │              │         │
+  nova3d-scene ─ scene, camera, light, scene_extras, subscene
+        ▲
+        │
+  nova3d-render ── rasterizer, framebuffer, clip, renderer, backend,
+        ▲          shader, fog, retro_style, postprocess, culling,
+        │          instancing, sorting, static_batching, pool, budget,
+        │          quality, light_shadows, shadow, picking, r2t, lod,
+        │          anisotropic, debug_lines, arena, framegraph,
+        │          skeletal, render_extras, pipeline_extras, hdr,
+        │          color_space          (rayon + image propios)
+        │
+  nova3d-assets ── gltf, obj, animated_gltf (feature), animation_pose,
+        ▲           ik, joints, atlas, vfs, assets, asset_extras,
+        │           asset_validation
+        │
+  nova3d-ecs ── ecs/{world,entity,query,storage,system,bundle},
+        ▲        dep_graph, dirty_transform, events, plugins, scheduler
+        │
+  nova3d-gpu ── backend wgpu completo (wgpu/bytemuck/pollster solo aquí;
+                 FUERA del default-members del workspace)
+        │
+  nova3d-audio ── audio, audio_wav, audio_out (feature output → cpal)
+
+  nova3d (facade, src/) ── reexportaciones con la forma pública exacta
+        + capas de juego/herramientas aún no extraídas (etapa 6)
+        + gpu_backend reexportado de nova3d-gpu
 ```
+
+## Qué vive en `src/` y por qué
+
+`src/` **no es el motor**: es (1) el crate facade `nova3d` — `lib.rs`
+solo reexporta (`pub use nova3d_X as …`) manteniendo intactos los
+espacios de nombres históricos (`nova3d::gpu_backend`, `nova3d::ecs`,
+`nova3d::math`…) para que demo y usuarios externos no cambien ni una
+línea; y (2) la **capa de juego** pendiente de la etapa 6 (game,
+gameplay, ai, physics, character, editor, ui, town, showcase, main.rs…)
+cuya extracción es una decisión de producto (¿motor o juego?), no
+técnica. El plan completo está en `docs/CRATES.md`.
+
+## Capas funcionales (vista por dominio)
+
+- **Matemática** — `nova3d-math`: 55+ consumidores; `geom` para
+  intersecciones; tipos planos reexportados (`nova3d_math::Vec3`).
+- **Tipos de escena** — `nova3d-core` + `nova3d-scene`: el grafo que
+  consumen los backends (`Scene`/`Object`/`Transform` + `Material`/
+  `Texture` + `Light` + `Camera`); formatos de malla (`mesh_binary`),
+  ruido y texturas procedurales.
+- **Render CPU** — `nova3d-render`: rasterizador por bandas paralelo
+  (rayon), framebuffer, clip, sombras, niebla, estilo retro,
+  postproceso, batching; paridad bit-exacta verificada con hashes
+  (`tests/cpu_bench_legacy.rs`).
+- **Render GPU** — `nova3d-gpu`: wgpu 22, mismos escenas/contrato de
+  framebuffer; puentes de convención (profundidad OpenGL→WebGPU,
+  V de texturas, transposición) documentados en su `lib.rs`; WGSL
+  validado con naga sin GPU (`tests` internos + `examples/wgsl_check`).
+- **Assets** — `nova3d-assets`: GLTF/GLB estático y animado (feature),
+  OBJ, atlas, VFS, validación; IK de dos huesos para poses.
+- **ECS** — `nova3d-ecs`: mundo/consultas/sistemas/scheduler/eventos.
+- **Audio** — `nova3d-audio`: canales, WAV, salida cpal (feature).
+- **Juego/herramientas (facade)** — `game`, `gameplay`, `ai`,
+  `physics`, `editor`, `ui`… y el binario `nova3d` (`main.rs`,
+  showcase y demos).
 
 ## Features
 
-| Feature | Activa | Dependencia |
+| Feature | Activa | Vive en |
 |---|---|---|
-| `software-render` (default) | rasterizador CPU | — |
-| `gpu` | gpu_backend | wgpu 22, bytemuck, pollster (ash) |
-| `audio` | audio_out | `nova3d-audio/output` → cpal |
-| `animated-gltf` | GLB animado | gltf 1.4 |
-| `editor` / `network` / `image-formats` | experimentales / códecs extra | image |
+| `software-render` (default) | rasterizador CPU | facade → render |
+| `gpu` | backend wgpu | facade → `dep:nova3d-gpu` |
+| `audio` | audio_out (cpal) | facade → `nova3d-audio/output` |
+| `animated-gltf` | GLB animado | facade → `nova3d-assets/animated-gltf` |
+| `image-formats` | códecs extra | facade → `nova3d-core/image-formats` |
+| `editor` / `network` | experimentales | facade |
 
 ## Verificación de esta arquitectura
 
-- `cargo test --release --workspace`: **362 tests, 0 fallos**.
-- `cargo check --release --features gpu,audio -p nova3d`: verde.
-- La demo (espacio liminal) type-chequea contra el workspace con
-  `[patch]` a ruta local: API pública preservada.
+- `cargo test --release`: 362 tests (default, sin ash) en verde.
+- `cargo check --features gpu,audio`: verde (en CI con RAM; el crate
+  gpu tiene además su job propio con tests WGSL).
+- Paridad CPU/GPU: hashes de píxeles del arnés canónico idénticos en
+  cada extracción (`benchmarks/*.log`).
+- La demo (espacio liminal) type-chequea contra el workspace y contra
+  GitHub fijado por revisión.

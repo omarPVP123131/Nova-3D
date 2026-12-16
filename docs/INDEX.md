@@ -1,22 +1,25 @@
 # Índice de documentación de Nova 3D
 
 ## Empieza aquí
-- `README.md` — qué es el motor, features, construcción, ejemplos.
-- `docs/ARQUITECTURA.md` — capas, módulos, flujo de render, features.
-- `docs/CRATES.md` — workspace actual y plan de extracción por etapas.
+- `README.md` — qué es el motor, features, workspace de 8 crates,
+  construcción y ejemplos.
+- `docs/ARQUITECTURA.md` — capas, crates y flujo de render.
+- `docs/CRATES.md` — estado del workspace y plan de extracción.
 - `docs/MEJORAS.md` — áreas de mejora con evidencia y estado.
 
 ## Operación
-- `RUNBOOK.md` — procedimientos operativos.
-- `TESTING.md` · `STABILITY.md` · `GPU_TESTING.md` — pruebas, estabilidad,
-  backend GPU (validación WGSL con naga sin GPU física).
-- `PROTOCOLO-COBERTURA-GPU-FISICA.md` — cobertura con GPU real.
-- `ci.yml` (`.github/workflows/`) y `deny.toml` — CI y política de deps.
+- `docs/RUNBOOK.md` — procedimientos operativos.
+- `docs/TESTING.md` · `docs/STABILITY.md` · `docs/GPU_TESTING.md` —
+  pruebas, estabilidad y backend GPU (WGSL validado con naga sin GPU).
+- `docs/PROTOCOLO-COBERTURA-GPU-FISICA.md` — cobertura con GPU real.
+- `.github/workflows/ci.yml` y `deny.toml` — CI y política de deps.
+- `tools/check_docs.py` — linter de Markdown (enlaces, cercas, UTF-8).
 
 ## Producto y comunidad
-- `ROADMAP.md` + `roadmap.csv` · `CHANGELOG.md` · `CONTRIBUTING.md` ·
-  `FLUJO-DE-TRABAJO.md` · `GUIDES.md` · `LIBRARY.md` · `COOKBOOK.md` ·
-  `CONTROLADOR-PLANO.md` · `DEMO-PS1.md` · `DEMO-TECNICA-MVP.md`
+- `docs/ROADMAP.md` + `docs/roadmap.csv` · `CHANGELOG.md` ·
+  `CONTRIBUTING.md` · `docs/FLUJO-DE-TRABAJO.md` · `docs/GUIDES.md` ·
+  `docs/LIBRARY.md` · `docs/COOKBOOK.md` · `docs/CONTROLADOR-PLANO.md` ·
+  `docs/DEMO-PS1.md` · `docs/DEMO-TECNICA-MVP.md` · `THIRD-PARTY.md`
 
 ## Histórico de ingeniería (`docs/informes/`, 46 archivos)
 Informes de etapas de desarrollo, ordenados por tema — registro de
@@ -38,8 +41,9 @@ decisiones y mediciones; no reflejan el estado actual sino el camino:
   `INFORME-PERFIL-*.md`, `INFORME-ESCALADO-Y-MEMORIA.md`,
   `INFORME-OPTIMIZACION-*.md`, `INFORME-RECURSOS-Y-VENTANA.md`,
   `INFORME-DIAGNOSTICO-*.md`.
-- Fundadores y correcciones: `INFORME-PRIMERA-ETAPA.md`,
-  `INFORME-CORRECCION-*.md`, `INFORME-ILUMINACION-SOMBRAS.md`,
-  `INFORME-ACCIONES-VISUALES.md`, `INFORME-CAPTURA-COLOR-PROFUNDIDAD.md`,
-  `INFORME-MOVIMIENTO-MULTIPLE.md`, `INFORME-MODELO-COBERTURA-AMPLIADA.md`,
-  `INFORME-SOMBRAS-COMPLEJAS-SUBPIXEL.md`, `INFORME-SUELO-PULIDO.md`.
+- Fundadores y correcciones: el resto.
+- Parches de experimentos no adoptados: `docs/informes/experimentos/`.
+
+## Evidencia de rendimiento
+- `benchmarks/*.log` — corridas A/B con hashes de píxeles (trackeadas:
+  el gitignore las exime expresamente).

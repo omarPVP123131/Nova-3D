@@ -2,8 +2,8 @@
 //! a main scene for streaming / modular level assembly.
 
 use nova3d_core::color::Color;
-use nova3d_scene::light::Light;
-use nova3d_scene::scene::{Object, Scene};
+use crate::light::Light;
+use crate::scene::{Object, Scene};
 
 /// A fragment of a scene that can be merged into a main [`Scene`].
 #[derive(Clone, Debug, Default)]
@@ -52,7 +52,7 @@ mod tests {
         let mut sub = SubScene::new();
         sub.add_object(Object::new(
             primitives::cube(1.0),
-            crate::Material::default(),
+            nova3d_core::material::Material::default(),
         ));
         sub.add_light(crate::Light::ambient(Color::WHITE, 0.3));
 

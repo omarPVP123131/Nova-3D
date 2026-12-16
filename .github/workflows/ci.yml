@@ -27,6 +27,8 @@ jobs:
 
       - name: Format check
         run: cargo fmt --all -- --check
+      - name: Docs linter (links, fences, UTF-8)
+        run: python3 tools/check_docs.py
 
       - name: Clippy (-D warnings)
         run: cargo clippy --release --all-targets -- -D warnings

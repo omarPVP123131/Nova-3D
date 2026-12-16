@@ -54,6 +54,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (sample_mip, GeometrySnapshot/capture/matches/same_projection).
   gpu_backend permanece en el facade hasta su división. 362 tests,
   gpu+audio verde, hashes idénticos, demo verde.
+- Saneamiento integral del repositorio: los 11 módulos rezagados del
+  facade se integraron en sus crates (core: dedup/mesh_binary/noise/
+  normal_map/procedural; scene: scene_extras/subscene; assets:
+  assets/asset_extras/asset_validation; render: arena/framegraph/
+  skeletal/static_batching) — `src/` queda como facade + capa de juego
+  + binario. Toda la documentación operativa se reorganizó bajo `docs/`
+  (dedup de TESTING y CONTROLADOR-PLANO conservando la versión rica;
+  experimentos/*.patch archivados en docs/informes/experimentos/), el
+  gitignore exime expresamente benchmarks/*.log (evidencia trackeada),
+  README gana la sección Workspace, ARQUITECTURA se reescribe al
+  workspace de 8 crates, y tools/check_docs.py (linter de Markdown)
+  entra al CI.
   verificada (hashes del arnés idénticos) y demo type-check verde.
 
 ### Core fixes — ECS and Arena
