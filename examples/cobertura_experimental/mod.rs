@@ -65,7 +65,7 @@ impl Triangle {
         let area = edge(self.p[0], self.p[1], self.p[2]);
         // opposite edge (1,2) is weight zero, (2,0) weight one, etc.
         let z = (es[1] * self.d[0] + es[2] * self.d[1] + es[0] * self.d[2]) / area;
-        if z >= 0. && z < 1. {
+        if (0.0..1.0).contains(&z) {
             Some(z)
         } else {
             None

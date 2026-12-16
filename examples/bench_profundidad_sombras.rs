@@ -1,7 +1,11 @@
 //! Paired CPU depth-map microbenchmark; no GPU and no final shading.
 mod shadow_shared;
 fn main() {
-    let size: u32 = std::env::args().nth(1).expect("256 or 512").parse().unwrap();
+    let size: u32 = std::env::args()
+        .nth(1)
+        .expect("256 or 512")
+        .parse()
+        .unwrap();
     assert!(size == 256 || size == 512);
     for i in 0..32 {
         let frame = i % 24;
@@ -11,6 +15,8 @@ fn main() {
         let map = shadow_shared::cpu_shadow(&scene, &camera, size);
         let ms = t.elapsed().as_secs_f64() * 1000.;
         std::hint::black_box(map);
-        if i >= 8 { println!("{frame},{ms:.6}"); }
+        if i >= 8 {
+            println!("{frame},{ms:.6}");
+        }
     }
 }

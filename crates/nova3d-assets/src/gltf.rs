@@ -3,8 +3,8 @@
 //! positions, normals, UVs and triangle indices. Handles the most common
 //! single-mesh `.glb` files exported by Blender, etc.
 
-use nova3d_math::Vec2;
 use nova3d_core::mesh::{Mesh, Vertex};
+use nova3d_math::Vec2;
 use std::path::Path;
 
 /// Load a `.glb` (binary glTF) file.

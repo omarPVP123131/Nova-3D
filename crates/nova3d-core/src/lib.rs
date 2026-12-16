@@ -3,12 +3,12 @@
 //! de imágenes.
 
 pub mod color;
-pub mod material;
-pub mod primitives;
-pub mod mesh;
-pub mod texture;
 pub mod dedup;
+pub mod material;
+pub mod mesh;
 pub mod mesh_binary;
 pub mod noise;
 pub mod normal_map;
+pub mod primitives;
 pub mod procedural;
+pub mod texture;

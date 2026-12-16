@@ -1,6 +1,6 @@
 [workspace]
 members = [".", "crates/nova3d-math", "crates/nova3d-audio", "crates/nova3d-core", "crates/nova3d-assets", "crates/nova3d-ecs", "crates/nova3d-scene",
- "crates/nova3d-render", "crates/nova3d-gpu"]
+ "crates/nova3d-render", "crates/nova3d-gpu", "crates/nova3d-demo"]
 # El crate GPU (wgpu/ash) pesa: fuera del default para builds y tests
 # diarios sin features; se ejercita con -p nova3d-gpu o --features gpu.
 default-members = [".", "crates/nova3d-math", "crates/nova3d-audio", "crates/nova3d-core", "crates/nova3d-assets", "crates/nova3d-ecs", "crates/nova3d-scene", "crates/nova3d-render"]
@@ -19,10 +19,6 @@ license = "MIT"
 [lib]
 name = "nova3d"
 path = "src/lib.rs"
-
-[[bin]]
-name = "nova3d"
-path = "src/main.rs"
 
 [features]
 default = ["software-render"]

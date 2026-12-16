@@ -1,15 +1,15 @@
 //! The renderer: runs the whole pipeline and writes a [`Framebuffer`].
 
 use crate::backend::{Backend, RenderMode};
-use nova3d_scene::camera::Camera;
 use crate::clip::{clip_triangle, triangle_fully_inside, ClipVertex};
-use nova3d_core::color::Color;
 use crate::framebuffer::Framebuffer;
-use nova3d_core::material::{Material, ShadeMode};
 use crate::rasterizer::{project, rasterize_band_with_mips, SetupTri, ShadowCtx};
-use nova3d_scene::scene::Scene;
 use crate::shader::shade_lighting;
+use nova3d_core::color::Color;
+use nova3d_core::material::{Material, ShadeMode};
 use nova3d_math::{Vec3, Vec4};
+use nova3d_scene::camera::Camera;
+use nova3d_scene::scene::Scene;
 use rayon::prelude::*;
 
 /// The reference software (CPU) backend.
@@ -195,6 +195,7 @@ impl SoftwareBackend {
     }
     // The shared settings API snaps before clipping to match the GPU vertex
     // stage. The old public method keeps its original after-clipping behavior.
+    #[allow(clippy::too_many_arguments)] // pipeline hot path; the 9 params are the render contract
     fn render_scene_with_snap_impl(
         &self,
         scene: &Scene,

@@ -3,7 +3,7 @@
 //! Behavior trees are composable, tick-based decision structures. Steering
 //! provides the classic seek/flee/arrive helpers for unit movement.
 
-use crate::ecs::{Entity, World};
+use nova3d::ecs::{Entity, World};
 use nova3d_math::Vec3;
 
 /// Result of ticking a behavior node.

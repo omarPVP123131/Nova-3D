@@ -383,9 +383,9 @@ mod tests {
                 Key {
                     time: 0.0,
                     value: Quat {
-                        x: -0.29736099,
+                        x: -0.297361,
                         y: 0.65644693,
-                        z: -0.53897762,
+                        z: -0.5389776,
                         w: 0.43606997,
                     },
                 },
@@ -393,17 +393,17 @@ mod tests {
                     time: 0.033333335,
                     value: Quat {
                         x: -0.29850027,
-                        y: 0.65665698,
-                        z: -0.53794271,
+                        y: 0.656657,
+                        z: -0.5379427,
                         w: 0.43625316,
                     },
                 },
             ],
             interpolation: Interpolation::Linear,
         };
-        let q = t.sample(0.0166666675).unwrap();
+        let q = t.sample(0.016666668).unwrap();
         close(q.x, -0.2979306);
-        close(q.y, 0.6565520);
+        close(q.y, 0.656552);
         close(q.z, -0.5384602);
         close(q.w, 0.4361616);
         close(q.length_sq(), 1.0);

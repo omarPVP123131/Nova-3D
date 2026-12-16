@@ -3,8 +3,8 @@
 //! tools, and optimization (M4-51/54, M9-121/130/136, M10-138/140/142/143/146/147,
 //! M11-151/152/153/160, M12-164/165/168).
 
-use nova3d_render::framebuffer::Framebuffer;
 use nova3d_math::Vec3;
+use nova3d_render::framebuffer::Framebuffer;
 
 // ===== NETWORKING (M9-136) =====
 
@@ -199,7 +199,10 @@ pub fn contrast_ratio(c1: [u8; 4], c2: [u8; 4]) -> f32 {
 // ===== SCENE EDITING (M11-151) =====
 
 /// Duplicate an object by cloning it at an offset.
-pub fn duplicate_object(obj: &nova3d_scene::scene::Object, offset: Vec3) -> nova3d_scene::scene::Object {
+pub fn duplicate_object(
+    obj: &nova3d_scene::scene::Object,
+    offset: Vec3,
+) -> nova3d_scene::scene::Object {
     let mut t = obj.transform;
     t.m[3] += offset.x;
     t.m[7] += offset.y;
@@ -256,7 +259,7 @@ pub fn material_summary(mat: &nova3d_core::material::Material) -> String {
 // ===== SCENE DIFFS (M11-160) =====
 
 /// Count how many entities differ between two worlds (by entity count).
-pub fn world_diff(w1: &crate::ecs::World, w2: &crate::ecs::World) -> i64 {
+pub fn world_diff(w1: &nova3d::ecs::World, w2: &nova3d::ecs::World) -> i64 {
     w1.entity_count() as i64 - w2.entity_count() as i64
 }
 
@@ -394,13 +397,13 @@ mod tests {
     }
     #[test]
     fn material_summary_nonempty() {
-        let m = crate::Material::default();
+        let m = nova3d::Material::default();
         assert!(material_summary(&m).contains("albedo"));
     }
     #[test]
     fn world_diff_counts() {
-        let mut w1 = crate::ecs::World::new();
-        let w2 = crate::ecs::World::new();
+        let mut w1 = nova3d::ecs::World::new();
+        let w2 = nova3d::ecs::World::new();
         w1.spawn_one(1i32);
         assert_eq!(world_diff(&w1, &w2), 1);
     }

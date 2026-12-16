@@ -3,8 +3,8 @@
 //! Supports `v`, `vt`, `vn` and polygonal `f` (n-gons are fan-triangulated).
 //! Vertex normals are recomputed automatically when the file omits them.
 
-use nova3d_math::{Vec2, Vec3};
 use nova3d_core::mesh::{Mesh, Vertex};
+use nova3d_math::{Vec2, Vec3};
 use std::path::Path;
 
 /// Parse an OBJ file from disk into a [`Mesh`].

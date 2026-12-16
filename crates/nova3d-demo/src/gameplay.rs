@@ -4,9 +4,9 @@
 //! These are the first real "gameplay" systems of the engine — the same
 //! building blocks a 3D action / FPS game uses.
 
-use crate::ecs::World;
-use nova3d_math::{Quat, Vec3};
 use crate::{Camera, Transform};
+use nova3d::ecs::World;
+use nova3d_math::{Quat, Vec3};
 
 // ---- Input ---------------------------------------------------------------
 

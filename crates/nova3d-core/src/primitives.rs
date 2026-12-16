@@ -1,8 +1,8 @@
 //! Procedural mesh generators so the engine renders without external assets.
 
+use crate::mesh::{Mesh, Vertex};
 use nova3d_math::PI;
 use nova3d_math::{Vec2, Vec3};
-use crate::mesh::{Mesh, Vertex};
 
 /// An axis-aligned cube centered at the origin.
 pub fn cube(size: f32) -> Mesh {

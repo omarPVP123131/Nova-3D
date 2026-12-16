@@ -81,8 +81,8 @@ pub fn apply_shadows(
             let factor = shadowed as f32 / count.max(1) as f32;
             if factor > 0.0 {
                 let dim = 1.0 - factor * darkness;
-                for c in 0..3 {
-                    fb.pixels[idx].color[c] = (fb.pixels[idx].color[c] as f32 * dim) as u8;
+                for ch in &mut fb.pixels[idx].color[..3] {
+                    *ch = (*ch as f32 * dim) as u8;
                 }
             }
         }
@@ -92,9 +92,9 @@ pub fn apply_shadows(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use nova3d_math::Vec3;
-    use nova3d_core::primitives;
     use crate::{Camera, Material, Object, Renderer, Scene, Transform};
+    use nova3d_core::primitives;
+    use nova3d_math::Vec3;
 
     #[test]
     fn shadows_darken_some_pixels() {

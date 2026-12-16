@@ -2,8 +2,8 @@
 //! M4-58 fog, M4-63 color grading). They read the per-pixel depth, so no
 //! rasterizer changes are needed and the base render is untouched.
 
-use nova3d_core::color::Color;
 use crate::framebuffer::Framebuffer;
+use nova3d_core::color::Color;
 
 /// Exponential distance fog: blend every pixel toward `fog_color` based on its
 /// depth (near = unchanged, far = fog color).
@@ -130,8 +130,8 @@ pub fn vignette(fb: &mut Framebuffer, strength: f32) {
             let dy = y as f32 / h * 2.0 - 1.0;
             let f = (1.0 - strength * (dx * dx + dy * dy)).max(0.0);
             let p = &mut fb.pixels[(y * fb.width + x) as usize];
-            for c in 0..3 {
-                p.color[c] = (p.color[c] as f32 * f).clamp(0.0, 255.0) as u8;
+            for ch in &mut p.color[..3] {
+                *ch = (*ch as f32 * f).clamp(0.0, 255.0) as u8;
             }
         }
     }

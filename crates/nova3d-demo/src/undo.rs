@@ -1,6 +1,6 @@
 //! Undo / redo command stack (roadmap M8-114) for editors and gameplay tools.
 
-use crate::ecs::World;
+use nova3d::ecs::World;
 
 /// A reversible operation on the world.
 pub trait Command: Send {

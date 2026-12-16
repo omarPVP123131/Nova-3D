@@ -1,7 +1,7 @@
 //! Headless scene editor / inspector (roadmap M11-149): textual scene and world
 //! inspection without a GUI window.
 
-use crate::ecs::World;
+use nova3d::ecs::World;
 use nova3d_scene::scene::Scene;
 
 /// Produce a textual summary of a scene.
@@ -18,7 +18,7 @@ pub fn inspect_scene(scene: &Scene) -> String {
 
 /// Produce a textual summary of an ECS world.
 pub fn inspect_world(world: &World) -> String {
-    crate::diagnostics::world_summary(world)
+    nova3d::diagnostics::world_summary(world)
 }
 
 /// List all entities with their transform (if any).
@@ -38,7 +38,7 @@ pub fn list_entities(world: &World) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::showcase::showcase_scene;
+    use nova3d::showcase::showcase_scene;
 
     #[test]
     fn inspects_showcase() {

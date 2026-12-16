@@ -1,8 +1,8 @@
 # Índice de documentación de Nova 3D
 
 ## Empieza aquí
-- `README.md` — qué es el motor, features, workspace de 8 crates,
-  construcción y ejemplos.
+- `README.md` — qué es el motor, features, workspace de 9 crates
+  (8 de motor + la demo), construcción de motor y demo por separado.
 - `docs/ARQUITECTURA.md` — capas, crates y flujo de render.
 - `docs/CRATES.md` — estado del workspace y plan de extracción.
 - `docs/MEJORAS.md` — áreas de mejora con evidencia y estado.

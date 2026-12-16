@@ -1,6 +1,6 @@
 //! Prefabs (roadmap M5-76): a reusable entity template, instantiable many times.
 
-use crate::ecs::{Entity, World};
+use nova3d::ecs::{Entity, World};
 
 type Spawner = Box<dyn Fn(&mut World, Entity)>;
 
@@ -27,8 +27,9 @@ impl Prefab {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Transform;
+    use nova3d::serialize::Name;
     use nova3d_math::Vec3;
-    use crate::{serialize::Name, Transform};
 
     #[test]
     fn instantiates_many() {

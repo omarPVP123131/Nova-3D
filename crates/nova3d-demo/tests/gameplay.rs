@@ -2,7 +2,7 @@
 
 use nova3d::ecs::World;
 use nova3d::math::Vec3;
-use nova3d::{
+use nova3d_demo::{
     forward_dir, fps_camera_system, fps_move_system, right_dir, ActiveCamera, CameraSettings,
     FpsController, Input, Time, Transform,
 };

@@ -101,6 +101,18 @@ canónico. Gouraud −19 %, geometry −7 %, showcase neutro. Más el buffer
 de setup pre-dimensionado (sin realojos de MB por frame). Siguiente
 frontera medida: la preparación por triángulo en `rasterizer.rs`.
 
+## 14. ✅ Motor = librería pura; la capa de juego es `nova3d-demo` (etapa 6, 2026-12-16)
+El workspace queda en 9 crates: 8 de motor + `nova3d-demo` (fuera de
+`default-members`, `publish = false`). `cargo build/test --release`
+desde la raíz compila SOLO el motor — cero demo, cero ash. El binario
+offline del showcase vive ahora como `nova-demo` en el crate demo; la
+raíz no declara `[[bin]]`. `gizmo` volvió al facade (solo usa
+math+render: es utilidad de depuración del motor, no de juego).
+Inventario de tests preservado al exacto: 255 motor + 107 demo = 362;
+hashes de píxeles idénticos (`3e0c517efb50aa42`, `17beced5aa0ac874`,
+`6d3a5a40e4dec745`). El smoke del CI corre el bin de la demo
+(`-p nova3d-demo --bin nova-demo`).
+
 ## Directiva de flujo (2026-11-29)
 Todo se trabaja y comitea **directamente en `main`** (sin ramas): main
 siempre lo más actualizado. El push a GitHub sigue siendo del

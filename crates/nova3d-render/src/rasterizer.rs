@@ -4,12 +4,12 @@
 
 use crate::backend::RenderMode;
 use crate::clip::ClipVertex;
-use nova3d_core::color::Color;
 use crate::framebuffer::Pixel;
-use nova3d_scene::light::Light;
+use crate::shader::{shade_lighting, shade_lighting_with_visibility};
+use nova3d_core::color::Color;
 use nova3d_core::material::{Material, ShadeMode};
 use nova3d_math::{Mat4, Vec2, Vec3, Vec4};
-use crate::shader::{shade_lighting, shade_lighting_with_visibility};
+use nova3d_scene::light::Light;
 
 /// Shadow context passed into the rasterizer for inline shadow computation.
 pub struct ShadowCtx<'a> {
@@ -257,9 +257,7 @@ pub(crate) fn rasterize_band_with_mips(
                     // coplanar fragments and visible z-fighting. Anchoring also
                     // guarantees exact constant depth without a depth epsilon,
                     // so genuinely closer surfaces still win.
-                    let depth = v0.depth
-                        + b1 * (v1.depth - v0.depth)
-                        + b2 * (v2.depth - v0.depth);
+                    let depth = v0.depth + b1 * (v1.depth - v0.depth) + b2 * (v2.depth - v0.depth);
                     let idx = row_base + x as usize;
                     if depth < band[idx].depth {
                         let inv_w = b0 * v0.inv_w + b1 * v1.inv_w + b2 * v2.inv_w;
@@ -314,32 +312,58 @@ pub(crate) fn rasterize_band_with_mips(
                                         } else {
                                             0.0
                                         };
-                                        if anisotropic && rho.is_finite() && rho > 1.0 && rho > rho_x.min(rho_y) * 1.25 {
-                                            let (major_uv, minor) = if rho_x >= rho_y { (dx, rho_y) } else { (dy, rho_x) };
-                                            let filtered_lod = minor.max(rho * 0.25).max(1.0).log2();
+                                        if anisotropic
+                                            && rho.is_finite()
+                                            && rho > 1.0
+                                            && rho > rho_x.min(rho_y) * 1.25
+                                        {
+                                            let (major_uv, minor) = if rho_x >= rho_y {
+                                                (dx, rho_y)
+                                            } else {
+                                                (dy, rho_x)
+                                            };
+                                            let filtered_lod =
+                                                minor.max(rho * 0.25).max(1.0).log2();
                                             let mut total = Color::new(0.0, 0.0, 0.0, 0.0);
                                             for offset in [-0.375, -0.125, 0.125, 0.375] {
                                                 let at = uv + major_uv * offset;
-                                                total += texture.sample_mip(levels, at.x, at.y, material.filter, filtered_lod) * 0.25;
+                                                total += texture.sample_mip(
+                                                    levels,
+                                                    at.x,
+                                                    at.y,
+                                                    material.filter,
+                                                    filtered_lod,
+                                                ) * 0.25;
                                             }
                                             total
                                         } else {
-                                            texture.sample_mip(levels, uv.x, uv.y, material.filter, lod)
+                                            texture.sample_mip(
+                                                levels,
+                                                uv.x,
+                                                uv.y,
+                                                material.filter,
+                                                lod,
+                                            )
                                         }
                                     }
                                     _ => material.texture_sample(uv),
                                 };
                                 // Gouraud without shadows only needs UV and vertex color.
                                 // Avoid position interpolation and normalization per pixel.
-                                let needs_position = shadow.is_some() || !per_light.is_empty() || tri.shade_mode != ShadeMode::Gouraud;
+                                let needs_position = shadow.is_some()
+                                    || !per_light.is_empty()
+                                    || tri.shade_mode != ShadeMode::Gouraud;
                                 let world_pos = if needs_position {
                                     (v0.world_pos * (b0 * v0.inv_w)
                                         + v1.world_pos * (b1 * v1.inv_w)
-                                        + v2.world_pos * (b2 * v2.inv_w)) * inv
+                                        + v2.world_pos * (b2 * v2.inv_w))
+                                        * inv
                                 } else {
                                     Vec3::ZERO
                                 };
-                                let view_dir = if !per_light.is_empty() || tri.shade_mode != ShadeMode::Gouraud {
+                                let view_dir = if !per_light.is_empty()
+                                    || tri.shade_mode != ShadeMode::Gouraud
+                                {
                                     (cam_pos - world_pos).normalize()
                                 } else {
                                     Vec3::ZERO
@@ -430,7 +454,6 @@ pub(crate) fn rasterize_band_with_mips(
     }
 }
 
-
 // ---------------------------------------------------------------------------
 // Test espejo del shader WGSL de sombras (gpu_backend.rs, fase M7-95).
 //
@@ -462,12 +485,7 @@ mod wgsl_shadow_mirror_tests {
         let frag_depth = ndc_z * 0.5 + 0.5;
 
         // bounds-check NDC (fix del "cuadrado gigante")
-        if ndc_x < -1.0
-            || ndc_x > 1.0
-            || ndc_y < -1.0
-            || ndc_y > 1.0
-            || ndc_z < -1.0
-            || ndc_z > 1.0
+        if ndc_x < -1.0 || ndc_x > 1.0 || ndc_y < -1.0 || ndc_y > 1.0 || ndc_z < -1.0 || ndc_z > 1.0
         {
             return 1.0;
         }
@@ -583,14 +601,14 @@ mod wgsl_shadow_mirror_tests {
         // Puntos dentro del mapa, en el bloque, fuera del frustum, detrás de
         // la luz y justo en los bordes — el espejo debe clavar el resultado.
         let samples = [
-            (0.0, 0.0, -2.0),   // centro del mapa (dentro del bloque)
-            (0.5, 0.4, -3.0),   // bloque, más lejos de la luz
-            (0.9, 0.8, -1.2),   // borde del mapa
+            (0.0, 0.0, -2.0), // centro del mapa (dentro del bloque)
+            (0.5, 0.4, -3.0), // bloque, más lejos de la luz
+            (0.9, 0.8, -1.2), // borde del mapa
             (-0.99, -0.99, -9.0),
-            (2.0, 0.0, -2.0),   // fuera del frustum → 1.0
-            (0.0, 0.0, 1.0),    // detrás/antes del near → depende del clip.w
-            (0.0, 0.0, -20.0),  // más allá del far → fuera
-            (0.2, -0.2, -5.0),  // fuera del bloque pero dentro del mapa
+            (2.0, 0.0, -2.0),  // fuera del frustum → 1.0
+            (0.0, 0.0, 1.0),   // detrás/antes del near → depende del clip.w
+            (0.0, 0.0, -20.0), // más allá del far → fuera
+            (0.2, -0.2, -5.0), // fuera del bloque pero dentro del mapa
         ];
         for &(x, y, z) in &samples {
             let p = Vec3::new(x, y, z);

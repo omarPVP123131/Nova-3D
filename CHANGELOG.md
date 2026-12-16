@@ -71,6 +71,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pero sale negativo (+65 % en la escena densa) — el descarte repetido
   por banda era cache-hot y casi gratis. Frontera real identificada: el
   inner loop por píxel.
+- Etapa 6 — separación de la capa de juego: los 29 módulos de juego,
+  `main.rs` (bin `nova-demo`), sus 10 tests y sus 3 examples se mudaron
+  con `git mv` al crate nuevo `crates/nova3d-demo` (`publish = false`,
+  deps path, espejo plano de la API antigua). La raíz pierde su
+  `[[bin]]`: **el motor queda como librería pura** y `default-members`
+  excluye la demo — compilar el workspace = compilar solo el motor
+  (8 crates). `gizmo` (math+render) se queda en el facade por ser
+  utilidad de depuración del motor. Verificación: 255 tests de motor +
+  107 de demo = 362 (inventario exacto preservado), hashes de píxeles
+  del arnés idénticos, smoke del binario demo offline OK.
   verificada (hashes del arnés idénticos) y demo type-check verde.
 
 ### Core fixes — ECS and Arena

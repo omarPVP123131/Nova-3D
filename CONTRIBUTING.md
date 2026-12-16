@@ -20,7 +20,7 @@ Thanks for helping build Nova 3D! This engine is developed with a strict
 5. **Run a visual check headlessly** when touching rendering:
 
    ```bash
-   cargo run --release -- --ascii --size 200x120
+   cargo run --release -p nova3d-demo --bin nova-demo -- --ascii --size 200x120
    ```
 
    Confirm the ASCII preview and the golden hash (visual regression test) are sane.

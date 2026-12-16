@@ -4,9 +4,9 @@
 //! strategy/sim unit movement. A* uses 8-connected movement with octile
 //! distance and no corner-cutting through obstacles.
 
-use crate::ecs::World;
-use nova3d_math::Vec3;
 use crate::{Transform, Velocity3D};
+use nova3d::ecs::World;
+use nova3d_math::Vec3;
 use std::cmp::{Ordering, Reverse};
 use std::collections::{BinaryHeap, HashMap, HashSet};
 use std::f32::consts::SQRT_2;
@@ -229,7 +229,7 @@ const WAYPOINT_EPS: f32 = 0.15;
 
 /// Steer every `PathFollower` toward its current waypoint (XZ plane).
 pub fn path_follow_system(world: &mut World) {
-    let ids: Vec<crate::ecs::Entity> = world.query::<PathFollower>().map(|(e, _)| e).collect();
+    let ids: Vec<nova3d::ecs::Entity> = world.query::<PathFollower>().map(|(e, _)| e).collect();
     for e in ids {
         let (target, speed, pos) = {
             let pf = match world.get::<PathFollower>(e) {

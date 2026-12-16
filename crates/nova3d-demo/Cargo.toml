@@ -1,0 +1,35 @@
+[package]
+name = "nova3d-demo"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+authors = ["Nova 3D"]
+description = "Playable demo of the Nova 3D engine — NOT part of the engine"
+license = "MIT"
+publish = false
+
+[lib]
+name = "nova3d_demo"
+path = "src/lib.rs"
+
+[[bin]]
+name = "nova-demo"
+path = "src/main.rs"
+
+[dependencies]
+nova3d = { path = "../.." }
+nova3d-math = { path = "../nova3d-math" }
+nova3d-core = { path = "../nova3d-core" }
+nova3d-scene = { path = "../nova3d-scene" }
+nova3d-render = { path = "../nova3d-render" }
+nova3d-ecs = { path = "../nova3d-ecs" }
+minifb = { version = "0.27", default-features = false, features = ["x11"] }
+font8x8 = "0.3"
+
+[dev-dependencies]
+proptest = "1"
+
+[features]
+default = []
+gpu = ["nova3d/gpu"]
+audio = ["nova3d/audio"]

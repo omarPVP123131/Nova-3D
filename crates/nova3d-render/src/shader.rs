@@ -2,9 +2,9 @@
 //! Gouraud shading paths.
 
 use nova3d_core::color::Color;
-use nova3d_scene::light::Light;
 use nova3d_core::material::Material;
 use nova3d_math::Vec3;
+use nova3d_scene::light::Light;
 
 /// Evaluate direct lighting for a single fragment.
 ///
@@ -215,8 +215,8 @@ pub fn cook_torrance(n: Vec3, v: Vec3, l: Vec3, roughness: f32, f0: Color) -> Co
 #[cfg(test)]
 mod spot_tests {
     use super::*;
-    use nova3d_scene::light::Light;
     use nova3d_core::material::Material;
+    use nova3d_scene::light::Light;
 
     #[test]
     fn spot_ilumina_dentro_y_no_fuera_del_cono() {
@@ -239,7 +239,7 @@ mod spot_tests {
             Vec3::new(0.0, 1.0, 0.0),
             &mat,
             base,
-            &[light.clone()],
+            [light.clone()].as_slice(),
         );
         // Punto a 3 lateral: ángulo atan(3/3) = 45° > 25° → fuera del cono.
         let fuera = shade_lighting(
@@ -251,7 +251,10 @@ mod spot_tests {
             &[light],
         );
         assert!(dentro.r > 0.3, "dentro del cono debe iluminar: {dentro:?}");
-        assert!(fuera.r < 0.01, "fuera del cono debe quedar oscuro: {fuera:?}");
+        assert!(
+            fuera.r < 0.01,
+            "fuera del cono debe quedar oscuro: {fuera:?}"
+        );
     }
 
     #[test]
@@ -273,7 +276,7 @@ mod spot_tests {
             Vec3::new(0.0, 1.0, 0.0),
             &mat,
             base,
-            &[light.clone()],
+            [light.clone()].as_slice(),
         );
         // Mucho más lejos pero aún en el eje: rango 4 → atenúa fuerte.
         let lejos = shade_lighting(
@@ -284,7 +287,10 @@ mod spot_tests {
             base,
             &[light],
         );
-        assert!(cerca.r > lejos.r, "más cerca debe iluminar más: {cerca:?} vs {lejos:?}");
+        assert!(
+            cerca.r > lejos.r,
+            "más cerca debe iluminar más: {cerca:?} vs {lejos:?}"
+        );
     }
 }
 

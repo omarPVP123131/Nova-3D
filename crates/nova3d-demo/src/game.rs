@@ -1,9 +1,9 @@
 //! High-level game entry point (roadmap M14-183): a friendly `Game` builder
 //! that wraps the [`App`] so a whole game can be a few lines.
 
-use crate::ecs::World;
 use crate::plugins::Plugin;
 use crate::{App, System};
+use nova3d::ecs::World;
 
 pub struct Game {
     pub app: App,

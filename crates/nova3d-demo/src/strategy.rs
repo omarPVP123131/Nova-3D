@@ -4,10 +4,10 @@
 //! Headless-testable: you can simulate a box-selection and issue move orders
 //! programmatically — no mouse/window required.
 
-use crate::ecs::{Entity, World};
-use nova3d_math::Vec3;
 use crate::pathfinding::{astar, Grid, PathFollower};
 use crate::Transform;
+use nova3d::ecs::{Entity, World};
+use nova3d_math::Vec3;
 
 /// Marks an entity as selectable (e.g. a unit).
 #[derive(Clone, Copy, Debug, Default)]

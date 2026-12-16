@@ -1,10 +1,10 @@
 //! Built-in showcase scene — shared by the demo binary and the test suite so
 //! that visual regression tests render exactly what users see.
 
-use nova3d_math::{radians, Quat, Vec3};
+use crate::{Camera, Color, Light, Material, Object, Scene, Transform};
 use nova3d_core::primitives;
 use nova3d_core::texture::{FilterMode, Texture};
-use crate::{Camera, Color, Light, Material, Object, Scene, Transform};
+use nova3d_math::{radians, Quat, Vec3};
 
 /// Textured ground, a shiny checker sphere, a glossy cube and a gold torus,
 /// lit by ambient + sun + a warm point light. Fully deterministic (no RNG).

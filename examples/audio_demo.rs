@@ -30,7 +30,11 @@ fn main() {
     };
 
     println!("Dispositivo : {}", out.device_name());
-    println!("Sample rate : {} Hz · {} canales", out.sample_rate(), out.channels());
+    println!(
+        "Sample rate : {} Hz · {} canales",
+        out.sample_rate(),
+        out.channels()
+    );
     println!("Sube el volumen — deberías escuchar 3 pruebas de sonido.\n");
 
     let sr = out.sample_rate() as f32;
@@ -105,7 +109,11 @@ fn main() {
     if let Some(path) = wav_path {
         match nova3d::audio_wav::load_wav(&path) {
             Ok(wav) => {
-                println!("Reproduciendo {} ({} Hz)...", path.display(), wav.sample_rate);
+                println!(
+                    "Reproduciendo {} ({} Hz)...",
+                    path.display(),
+                    wav.sample_rate
+                );
                 if wav.sample_rate != out.sample_rate() {
                     println!(
                         "  ⚠️  el WAV es {} Hz y el dispositivo {} Hz: sonará con pitch \

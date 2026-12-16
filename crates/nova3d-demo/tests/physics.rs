@@ -2,7 +2,7 @@
 
 use nova3d::ecs::World;
 use nova3d::math::Vec3;
-use nova3d::{
+use nova3d_demo::{
     character_move_system, physics_collide, physics_integrate, BoxCollider, CharacterController,
     FpsController, Input, KinematicBody, Physics, Time, Transform, Velocity3D,
 };

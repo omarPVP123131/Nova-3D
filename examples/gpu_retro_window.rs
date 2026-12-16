@@ -13,8 +13,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     use minifb::{Key, Window, WindowOptions};
     use nova3d::gpu_backend::GpuBackend;
     use nova3d::retro_style::RetroSettings;
-    use nova3d::texture::FilterMode;
     use nova3d::showcase::showcase_scene;
+    use nova3d::texture::FilterMode;
 
     let limit = std::env::args().find_map(|s| {
         s.strip_prefix("--frames=")
@@ -54,9 +54,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut depth = make_depth(&gpu.device, config.width, config.height);
     let mut intermediate = gpu.create_intermediate_color(config.width, config.height);
     let (mut scene, mut camera) = showcase_scene(config.width as f32 / config.height as f32);
-    for obj in &mut scene.objects { obj.material.filter = FilterMode::Nearest; }
-    let snap = std::env::args().find_map(|arg| arg.strip_prefix("--snap=").and_then(|v| v.parse::<f32>().ok())).unwrap_or(0.0);
-    let retro = RetroSettings { vertex_snap: snap, ..RetroSettings::classic() };
+    for obj in &mut scene.objects {
+        obj.material.filter = FilterMode::Nearest;
+    }
+    let snap = std::env::args()
+        .find_map(|arg| {
+            arg.strip_prefix("--snap=")
+                .and_then(|v| v.parse::<f32>().ok())
+        })
+        .unwrap_or(0.0);
+    let retro = RetroSettings {
+        vertex_snap: snap,
+        ..RetroSettings::classic()
+    };
     println!("retro={retro:?}; --snap=1 enables vertex snapping, default disabled");
     println!(
         "adapter: {} | surface: {:?} | mipmaps: {}",
@@ -99,7 +109,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let view = frame
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
-        gpu.render_retro_to_views(&scene, &camera, &intermediate, &depth, &view, config.format, width, height, retro).map_err(std::io::Error::other)?;
+        gpu.render_retro_to_views(
+            &scene,
+            &camera,
+            &intermediate,
+            &depth,
+            &view,
+            config.format,
+            width,
+            height,
+            retro,
+        )
+        .map_err(std::io::Error::other)?;
         frame.present();
         presented += 1;
     }

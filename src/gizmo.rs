@@ -1,7 +1,7 @@
 //! Gizmos (roadmap M11-150): draw AABB outlines and world axes as debug lines.
 
-use nova3d_render::debug_lines::DebugLines;
 use nova3d_math::Vec3;
+use nova3d_render::debug_lines::DebugLines;
 
 /// Add the 12 edges of an AABB to `lines`.
 pub fn aabb(lines: &mut DebugLines, min: Vec3, max: Vec3, color: [u8; 4]) {

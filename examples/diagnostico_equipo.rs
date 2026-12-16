@@ -962,7 +962,9 @@ mod app {
             let render_fps = nova3d::diagnostics::FrameRateStats::from_frame_times_ms(&[render_ms]);
             match result {
                 Ok(Ok((f, _, _))) => {
-                    let fps = render_fps.map(|s| format!("{:.1}", s.avg_fps)).unwrap_or_else(|| "N/D".into());
+                    let fps = render_fps
+                        .map(|s| format!("{:.1}", s.avg_fps))
+                        .unwrap_or_else(|| "N/D".into());
                     let t=format!("LISTO - {} | FPS render aprox {} (no pantalla) | N niebla {} | S sombras {} | C cache {} | F filtro {} | L ligero {} | B cambia CPU/GPU | ESC salir",if settings.gpu{"GPU"}else{"CPU"},fps,settings.fog,settings.shadows,settings.cache,settings.filter,settings.shadow_variant == 3);
                     let _ = tx.send(Msg::Frame(pixels(&f), t));
                 }

@@ -66,11 +66,22 @@ fn main() {
     let cpu_map_ms = t0.elapsed().as_secs_f64() * 1000.0;
 
     let t1 = std::time::Instant::now();
-    backend.render_shadow_map_on_gpu(&scene, lvp, SHADOW_SIZE, SHADOW_H, SHADOW_BIAS, SHADOW_PCF, SHADOW_DARKNESS);
+    backend.render_shadow_map_on_gpu(
+        &scene,
+        lvp,
+        SHADOW_SIZE,
+        SHADOW_H,
+        SHADOW_BIAS,
+        SHADOW_PCF,
+        SHADOW_DARKNESS,
+    );
     backend.wait_idle();
     let gpu_map_ms = t1.elapsed().as_secs_f64() * 1000.0;
 
-    println!("Shadow map CPU: {cpu_map_ms:.2} ms · GPU: {gpu_map_ms:.2} ms ({:.1}x más rápido)", cpu_map_ms / gpu_map_ms.max(0.0001));
+    println!(
+        "Shadow map CPU: {cpu_map_ms:.2} ms · GPU: {gpu_map_ms:.2} ms ({:.1}x más rápido)",
+        cpu_map_ms / gpu_map_ms.max(0.0001)
+    );
     let gpu_map = backend.read_current_shadow_map().unwrap_or_default();
     if gpu_map.len() == cpu_map.len() && !gpu_map.is_empty() {
         let (same, mean) = map_similarity(&gpu_map, &cpu_map, 0.0005);
@@ -98,15 +109,37 @@ fn main() {
 
     // ══════════ 3) Comparación de mapas (culling OFF, aisla variables) ══════════
     backend.set_backface_culling(GpuCullMode::Off);
-    backend.set_shadow_map(&cpu_map, SHADOW_SIZE, SHADOW_H, lvp, SHADOW_BIAS, SHADOW_PCF, SHADOW_DARKNESS);
+    backend.set_shadow_map(
+        &cpu_map,
+        SHADOW_SIZE,
+        SHADOW_H,
+        lvp,
+        SHADOW_BIAS,
+        SHADOW_PCF,
+        SHADOW_DARKNESS,
+    );
     let (sim_cpu_map, _) = similarity(&backend.render_scene(&scene, &camera), &cpu_fb);
 
-    backend.render_shadow_map_on_gpu(&scene, lvp, SHADOW_SIZE, SHADOW_H, SHADOW_BIAS, SHADOW_PCF, SHADOW_DARKNESS);
+    backend.render_shadow_map_on_gpu(
+        &scene,
+        lvp,
+        SHADOW_SIZE,
+        SHADOW_H,
+        SHADOW_BIAS,
+        SHADOW_PCF,
+        SHADOW_DARKNESS,
+    );
     let (sim_gpu_map, _) = similarity(&backend.render_scene(&scene, &camera), &cpu_fb);
 
     println!("\n=== Verificación CPU vs GPU (culling off) ===");
-    println!("Similitud (GPU muestreando mapa CPU): {:.1}%", sim_cpu_map * 100.0);
-    println!("Similitud (GPU muestreando mapa GPU): {:.1}%", sim_gpu_map * 100.0);
+    println!(
+        "Similitud (GPU muestreando mapa CPU): {:.1}%",
+        sim_cpu_map * 100.0
+    );
+    println!(
+        "Similitud (GPU muestreando mapa GPU): {:.1}%",
+        sim_gpu_map * 100.0
+    );
 
     // ══════════ 4) Validación de winding (M7-97) ══════════
     // El mapa es GPU en los tres; solo cambia el culling. El modo correcto
@@ -142,7 +175,9 @@ fn main() {
         println!("     geometría o de normales, no de winding)");
     }
     match best_fb.save_png("gpu_render.png") {
-        Ok(_) => println!("✅ Imagen GPU guardada : gpu_render.png (culling {best_label} + mapa GPU)"),
+        Ok(_) => {
+            println!("✅ Imagen GPU guardada : gpu_render.png (culling {best_label} + mapa GPU)")
+        }
         Err(e) => eprintln!("❌ Error guardando gpu_render.png: {e}"),
     }
 
@@ -168,7 +203,11 @@ fn main() {
         Err(e) => eprintln!("❌ Error guardando cpu_fx.png: {e}"),
     }
     let (sim_fx, mean_fx) = similarity(&gpu_fx, &cpu_fx);
-    println!("Similitud terror GPU vs CPU: {:.1}%  (diff media {:.1}/255)", sim_fx * 100.0, mean_fx);
+    println!(
+        "Similitud terror GPU vs CPU: {:.1}%  (diff media {:.1}/255)",
+        sim_fx * 100.0,
+        mean_fx
+    );
     println!("Lectura esperada:");
     println!("  · ≈96%: los mismos píxeles que ya diferían por las sombras;");
     println!("    los efectos en sí son deterministas y deben coincidir");
@@ -176,11 +215,21 @@ fn main() {
     println!("    imagen ligeramente más oscura (grain -18) y rojo/azul desplazados");
 
     // ══════════ 5) Benchmark dinámico: shadow pass + render + readback ══════════
-    println!("\n=== Benchmark dinámico GPU (shadow pass + render cull-{best_label} + readback) ===");
+    println!(
+        "\n=== Benchmark dinámico GPU (shadow pass + render cull-{best_label} + readback) ==="
+    );
     let frames = 300;
     let start = std::time::Instant::now();
     for _ in 0..frames {
-        backend.render_shadow_map_on_gpu(&scene, lvp, SHADOW_SIZE, SHADOW_H, SHADOW_BIAS, SHADOW_PCF, SHADOW_DARKNESS);
+        backend.render_shadow_map_on_gpu(
+            &scene,
+            lvp,
+            SHADOW_SIZE,
+            SHADOW_H,
+            SHADOW_BIAS,
+            SHADOW_PCF,
+            SHADOW_DARKNESS,
+        );
         let _ = backend.render_scene(&scene, &camera);
     }
     backend.wait_idle();

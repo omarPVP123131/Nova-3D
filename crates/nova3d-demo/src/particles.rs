@@ -1,9 +1,9 @@
 //! CPU particle system (roadmap M9-127). Particles are entities with a
 //! `Particle` component + `Transform`; they integrate, age, and despawn.
 
-use crate::ecs::{Entity, World};
-use nova3d_math::Vec3;
 use crate::{Time, Transform};
+use nova3d::ecs::{Entity, World};
+use nova3d_math::Vec3;
 
 const GRAVITY: f32 = -9.81;
 

@@ -338,9 +338,9 @@ impl Texture {
                     for x in 0..nw {
                         let (left, right) = (x * pw, (x + 1) * pw);
                         let mut sums = [0u128; 4];
-                        for sy in (top / nh)..((bottom + nh - 1) / nh) {
+                        for sy in (top / nh)..bottom.div_ceil(nh) {
                             let wy = bottom.min((sy + 1) * nh) - top.max(sy * nh);
-                            for sx in (left / nw)..((right + nw - 1) / nw) {
+                            for sx in (left / nw)..right.div_ceil(nw) {
                                 let wx = right.min((sx + 1) * nw) - left.max(sx * nw);
                                 let weight = (wx as u128) * (wy as u128);
                                 let pixel = prev.data[(sy * pw + sx) as usize];

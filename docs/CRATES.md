@@ -1,6 +1,6 @@
 # Plan de crates de Nova 3D
 
-## Estado actual (etapas 1 y 2 — hechas)
+## Estado actual (etapas 1–6 — hechas)
 
 ```
 nova3d (facade, raíz) ──► nova3d-core ──► nova3d-math
@@ -44,7 +44,22 @@ nova3d (facade, raíz) ──► nova3d-core ──► nova3d-math
 | 3 | ✅ HECHA (hierarchy se queda en el facade: puente con `scene::Transform`) | — | — |
 | 4 | ✅ HECHA (+ `nova3d-scene` nuevo; world_render/multi_camera quedan en facade por ecs/showcase) | — | — |
 | 5 | ✅ HECHA (extraído ÍNTEGRO; la división interna en shaders/types/batch/backend quedó pendiente — ver MEJORAS #3) | — | — |
-| 6 | `nova3d-gameplay` | game/gameplay/ai/physics/… (opcional) | alto (¿es motor o es juego? decidir) |
+| 6 | ✅ HECHA — `nova3d-demo` | la capa de juego COMPLETA (30 módulos + bin `nova-demo`), no `nova3d-gameplay`: decisión de producto «el repo es del motor; el juego es una demo» | alto resuelto |
+
+**Etapa 6 (2026-12-16).** `git mv` de los 29 módulos de juego (`actions ai
+blend character config cvars editor final_systems flat_controller
+fx_script game gameplay i18n menu_nav more_systems particles
+pathfinding physics prefab procgen scaffold scene_fsm scripting
+spatial strategy text town ui undo`), `main.rs` (bin `nova-demo`), sus
+tests (10 archivos) y sus examples (`demo_tecnica_mvp`,
+`pathfinding_ascii`, `generar_sonidos_demo` + `demo_tecnica_shared/`)
+a `crates/nova3d-demo/`. `pathfinding` y `physics` viajaron juntos
+(acoplados por `Velocity3D`). El crate declara `publish = false`, deps
+path, y NO está en `default-members`: compilar el workspace = compilar
+solo el motor. `[[bin]]` eliminado de la raíz. `gizmo` (solo
+math+render) volvió al facade al detectar que es utilidad de motor. Espejo plano en `demo/src/lib.rs` para preservar `nova3d::`
+histórico en la capa de juego. Verificación: 255 motor + 107 demo =
+362 (inventario exacto), hashes píxel idénticos.
 
 Criterio de corte de cada etapa: batería completa en verde **más** el
 type-check de la demo con `gpu,audio` contra el workspace parcheado.

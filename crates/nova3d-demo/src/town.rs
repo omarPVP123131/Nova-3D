@@ -6,11 +6,11 @@
 //! 3. Edificios en filas dentro de cada manzana, no posiciones aleatorias.
 //! 4. El espacio entre edificios dentro de la manzana es patio (transitable).
 
+use crate::pathfinding::Grid;
 use nova3d_core::color::Color;
 use nova3d_core::material::Material;
-use nova3d_math::Vec3;
-use crate::pathfinding::Grid;
 use nova3d_core::primitives;
+use nova3d_math::Vec3;
 use nova3d_scene::scene::{Object, Scene, Transform};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -274,10 +274,8 @@ pub fn town(config: TownConfig) -> Town {
                 // Tallar: perímetro = muros, interior = libre, puertas = huecos.
                 for y in fp_y..fp_y + fp_h {
                     for x in fp_x..fp_x + fp_w {
-                        let is_perimeter = x == fp_x
-                            || x == fp_x + fp_w - 1
-                            || y == fp_y
-                            || y == fp_y + fp_h - 1;
+                        let is_perimeter =
+                            x == fp_x || x == fp_x + fp_w - 1 || y == fp_y || y == fp_y + fp_h - 1;
                         let is_door = doors.contains(&(x, y));
                         grid.set_blocked(x, y, is_perimeter && !is_door);
                     }
@@ -318,7 +316,10 @@ impl Town {
             for dy in -r..=r {
                 for dx in -r..=r {
                     let (x, y) = (mid + dx, mid + dy);
-                    if x >= 0 && y >= 0 && x < self.config.size && y < self.config.size
+                    if x >= 0
+                        && y >= 0
+                        && x < self.config.size
+                        && y < self.config.size
                         && !self.grid.blocked(x, y)
                     {
                         return cell_to_world(x, y, self.config.size);
@@ -361,12 +362,10 @@ fn merge_wall_rects(t: &Town) -> Vec<Rect> {
     let blocked = |x: i32, y: i32| x >= 0 && y >= 0 && x < size && y < size && t.grid.blocked(x, y);
     let relevant = |x: i32, y: i32| {
         blocked(x, y)
-            && [(1, 0), (-1, 0), (0, 1), (0, -1)]
-                .iter()
-                .any(|&(dx, dy)| {
-                    let (nx, ny) = (x + dx, y + dy);
-                    nx >= 0 && ny >= 0 && nx < size && ny < size && !blocked(nx, ny)
-                })
+            && [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(dx, dy)| {
+                let (nx, ny) = (x + dx, y + dy);
+                nx >= 0 && ny >= 0 && nx < size && ny < size && !blocked(nx, ny)
+            })
     };
 
     let mut used = vec![false; (size * size) as usize];
@@ -376,10 +375,7 @@ fn merge_wall_rects(t: &Town) -> Vec<Rect> {
         while x < size {
             if relevant(x, y) && !used[(y * size + x) as usize] {
                 let mut w = 1;
-                while x + w < size
-                    && relevant(x + w, y)
-                    && !used[(y * size + (x + w)) as usize]
-                {
+                while x + w < size && relevant(x + w, y) && !used[(y * size + (x + w)) as usize] {
                     w += 1;
                 }
                 let mut h = 1;
@@ -416,7 +412,8 @@ pub fn town_scene(t: &Town) -> Scene {
     // Piso de calle
     let floor_ext = size as f32;
     let floor_mat = Material::textured(nova3d_core::texture::Texture::checker(
-        64, 16,
+        64,
+        16,
         Color::rgb(0.13, 0.13, 0.14),
         Color::rgb(0.17, 0.17, 0.18),
     ));
@@ -444,11 +441,8 @@ pub fn town_scene(t: &Town) -> Scene {
             BuildingType::Mercado => Color::rgb(0.32, 0.26, 0.16),
         };
         scene.add_object(
-            Object::new(
-                primitives::plane(w, h, 1, 1),
-                Material::matte(floor_color),
-            )
-            .with_transform(&Transform::at(pos)),
+            Object::new(primitives::plane(w, h, 1, 1), Material::matte(floor_color))
+                .with_transform(&Transform::at(pos)),
         );
     }
 
@@ -504,15 +498,27 @@ mod tests {
 
     #[test]
     fn misma_semilla_mismo_pueblo() {
-        let a = town(TownConfig { seed: 7, ..Default::default() });
-        let b = town(TownConfig { seed: 7, ..Default::default() });
+        let a = town(TownConfig {
+            seed: 7,
+            ..Default::default()
+        });
+        let b = town(TownConfig {
+            seed: 7,
+            ..Default::default()
+        });
         assert_eq!(hash_grid(&a), hash_grid(&b));
     }
 
     #[test]
     fn semillas_distintas_pueblos_distintos() {
-        let a = town(TownConfig { seed: 7, ..Default::default() });
-        let b = town(TownConfig { seed: 8, ..Default::default() });
+        let a = town(TownConfig {
+            seed: 7,
+            ..Default::default()
+        });
+        let b = town(TownConfig {
+            seed: 8,
+            ..Default::default()
+        });
         assert_ne!(hash_grid(&a), hash_grid(&b));
     }
 

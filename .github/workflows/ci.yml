@@ -36,11 +36,14 @@ jobs:
       - name: Unit + integration + property tests
         run: cargo test --release
 
+      - name: Demo crate tests (game layer)
+        run: cargo test --release -p nova3d-demo
+
       - name: Heavy / benchmark tests
         run: cargo test --release -- --ignored
 
-      - name: Render smoke test
-        run: cargo run --release -- --size 256x192 --out ci_smoke.png
+      - name: Render smoke test (demo binary)
+        run: cargo run --release -p nova3d-demo --bin nova-demo -- --size 256x192 --out ci_smoke.png
 
   platform-smoke:
     name: Core + GPU compile (${{ matrix.os }})

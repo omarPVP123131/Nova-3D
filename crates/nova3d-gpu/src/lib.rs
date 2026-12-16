@@ -75,12 +75,12 @@
 //! - no frustum culling (the GPU clips triangles anyway — perf only, not looks)
 
 mod inner {
-    use nova3d_render::backend::Backend;
-    use nova3d_scene::camera::Camera;
-    use nova3d_render::framebuffer::Framebuffer;
-    use nova3d_math::Mat4;
-    use nova3d_scene::scene::Scene;
     use nova3d_core::texture::{FilterMode, Texture};
+    use nova3d_math::Mat4;
+    use nova3d_render::backend::Backend;
+    use nova3d_render::framebuffer::Framebuffer;
+    use nova3d_scene::camera::Camera;
+    use nova3d_scene::scene::Scene;
     use std::collections::{HashMap, HashSet};
     use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
     use std::sync::{Arc, RwLock};
@@ -880,7 +880,9 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
         });
         for (level, image) in std::iter::once(tex).chain(levels.iter()).enumerate() {
             let extent = wgpu::Extent3d {
-                width: image.width(), height: image.height(), depth_or_array_layers: 1,
+                width: image.width(),
+                height: image.height(),
+                depth_or_array_layers: 1,
             };
             let bytes: &[u8] = bytemuck::cast_slice(image.pixels());
             queue.write_texture(
@@ -912,12 +914,11 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             label: Some("Terror FX Shader"),
             source: wgpu::ShaderSource::Wgsl(FX_SHADER.into()),
         });
-        let fx_pipeline_layout =
-            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("FX Pipeline Layout"),
-                bind_group_layouts: &[fx_layout],
-                push_constant_ranges: &[],
-            });
+        let fx_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("FX Pipeline Layout"),
+            bind_group_layouts: &[fx_layout],
+            push_constant_ranges: &[],
+        });
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("FX Pipeline"),
             layout: Some(&fx_pipeline_layout),
@@ -951,10 +952,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     /// Agrupa rangos de dibujo consecutivos que comparten textura:
     /// (inicio, cantidad de índices, objeto representativo del grupo).
     /// Función pura — testeable sin GPU.
-    fn draw_groups(
-        scene: &Scene,
-        draw_ranges: &[(u32, u32, usize)],
-    ) -> Vec<(u32, u32, usize)> {
+    fn draw_groups(scene: &Scene, draw_ranges: &[(u32, u32, usize)]) -> Vec<(u32, u32, usize)> {
         let same_binding = |a: usize, b: usize| {
             let first = &scene.objects[a].material;
             let second = &scene.objects[b].material;
@@ -1004,7 +1002,10 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             bind_group_layouts: &[bind_group_layout, shadow_layout, shadow_layout],
             push_constant_ranges: &[],
         });
-        let make = |label: &str, front: wgpu::FrontFace, cull: Option<wgpu::Face>| -> wgpu::RenderPipeline {
+        let make = |label: &str,
+                    front: wgpu::FrontFace,
+                    cull: Option<wgpu::Face>|
+         -> wgpu::RenderPipeline {
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some(label),
                 layout: Some(&pipeline_layout),
@@ -1137,8 +1138,10 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
         fn assemble(adapter: wgpu::Adapter, width: u32, height: u32) -> Result<Self, String> {
             // wgpu 22: `get_info()` es síncrono.
             let info = adapter.get_info();
-            let adapter_info =
-                format!("{} | {:?} | {:?}", info.name, info.backend, info.device_type);
+            let adapter_info = format!(
+                "{} | {:?} | {:?}",
+                info.name, info.backend, info.device_type
+            );
 
             let (device, queue) = pollster::block_on(adapter.request_device(
                 &wgpu::DeviceDescriptor {
@@ -1158,8 +1161,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                     entries: &[
                         wgpu::BindGroupLayoutEntry {
                             binding: 0,
-                            visibility: wgpu::ShaderStages::VERTEX
-                                | wgpu::ShaderStages::FRAGMENT,
+                            visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
                             ty: wgpu::BindingType::Buffer {
                                 ty: wgpu::BufferBindingType::Uniform,
                                 has_dynamic_offset: false,
@@ -1171,9 +1173,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                             binding: 1,
                             visibility: wgpu::ShaderStages::FRAGMENT,
                             ty: wgpu::BindingType::Texture {
-                                sample_type: wgpu::TextureSampleType::Float {
-                                    filterable: true,
-                                },
+                                sample_type: wgpu::TextureSampleType::Float { filterable: true },
                                 view_dimension: wgpu::TextureViewDimension::D2,
                                 multisampled: false,
                             },
@@ -1194,22 +1194,19 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             // texturas Depth32Float (mapas renderizados por el shadow pass
             // GPU). Verificado en wgpu-core 22 device/resource.rs:
             //   (Float{filterable:false}, Depth) => {}  // "also accept depth"
-            let shadow_layout =
-                device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                    label: Some("Shadow Layout"),
-                    entries: &[wgpu::BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Texture {
-                            sample_type: wgpu::TextureSampleType::Float {
-                                filterable: false,
-                            },
-                            view_dimension: wgpu::TextureViewDimension::D2,
-                            multisampled: false,
-                        },
-                        count: None,
-                    }],
-                });
+            let shadow_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("Shadow Layout"),
+                entries: &[wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                }],
+            });
 
             // Pipeline del shadow pass GPU (M7-96): depth-only, sin fragment
             // shader (solo escribe el depth attachment). Módulo aparte.
@@ -1269,16 +1266,14 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                 usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             });
-            let shadow_uniform_bind_group =
-                device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("Shadow Render Bind Group"),
-                    layout: &shadow_render_layout,
-                    entries: &[wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: shadow_uniform_buffer.as_entire_binding(),
-                    }],
-                });
-
+            let shadow_uniform_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("Shadow Render Bind Group"),
+                layout: &shadow_render_layout,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: shadow_uniform_buffer.as_entire_binding(),
+                }],
+            });
 
             // Pipelines principales para el formato offscreen (Ronda 7: el
             // cache se completa bajo demanda con el formato de superficies).
@@ -1324,9 +1319,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                         binding: 1,
                         visibility: wgpu::ShaderStages::FRAGMENT,
                         ty: wgpu::BindingType::Texture {
-                            sample_type: wgpu::TextureSampleType::Float {
-                                filterable: false,
-                            },
+                            sample_type: wgpu::TextureSampleType::Float { filterable: false },
                             view_dimension: wgpu::TextureViewDimension::D2,
                             multisampled: false,
                         },
@@ -1343,7 +1336,6 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                 usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             });
-
 
             // Create render target texture.
             // NOTA: TEXTURE_BINDING es necesario porque el pack de terror
@@ -1405,10 +1397,16 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                 mipmap_filter: mip,
                 ..Default::default()
             };
-            let sampler_linear = device
-                .create_sampler(&sampler_common(wgpu::FilterMode::Linear, wgpu::FilterMode::Linear, wgpu::FilterMode::Linear));
-            let sampler_nearest = device
-                .create_sampler(&sampler_common(wgpu::FilterMode::Nearest, wgpu::FilterMode::Nearest, wgpu::FilterMode::Nearest));
+            let sampler_linear = device.create_sampler(&sampler_common(
+                wgpu::FilterMode::Linear,
+                wgpu::FilterMode::Linear,
+                wgpu::FilterMode::Linear,
+            ));
+            let sampler_nearest = device.create_sampler(&sampler_common(
+                wgpu::FilterMode::Nearest,
+                wgpu::FilterMode::Nearest,
+                wgpu::FilterMode::Nearest,
+            ));
 
             // 1x1 white fallback texture (== `Material::texture_sample` → WHITE).
             let white_texture = device.create_texture(&wgpu::TextureDescriptor {
@@ -1469,10 +1467,9 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             let shadow_dummy_view =
                 shadow_dummy.create_view(&wgpu::TextureViewDescriptor::default());
             {
-                let mut enc = device
-                    .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                        label: Some("Shadow Dummy Clear"),
-                    });
+                let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("Shadow Dummy Clear"),
+                });
                 let _ = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some("Shadow Dummy Clear Pass"),
                     color_attachments: &[],
@@ -1610,17 +1607,14 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                 size,
             );
             let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-            let bind_group = Arc::new(
-                self.device
-                    .create_bind_group(&wgpu::BindGroupDescriptor {
-                        label: Some("Shadow Bind Group"),
-                        layout: &self.shadow_layout,
-                        entries: &[wgpu::BindGroupEntry {
-                            binding: 0,
-                            resource: wgpu::BindingResource::TextureView(&view),
-                        }],
-                    }),
-            );
+            let bind_group = Arc::new(self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("Shadow Bind Group"),
+                layout: &self.shadow_layout,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&view),
+                }],
+            }));
             *self.shadow.write().unwrap() = ShadowState {
                 light_vp,
                 bias,
@@ -1703,7 +1697,9 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             scene: &Scene,
             specs: &[nova3d_render::light_shadows::LightShadowSpec],
         ) -> Result<nova3d_render::light_shadows::ShadowUpdateStats, &'static str> {
-            use nova3d_render::light_shadows::{same_projection, GeometrySnapshot, ShadowUpdateStats};
+            use nova3d_render::light_shadows::{
+                same_projection, GeometrySnapshot, ShadowUpdateStats,
+            };
             nova3d_render::light_shadows::validate_specs(scene, specs)?;
             let max = self.device.limits().max_texture_dimension_2d;
             if specs.iter().any(|m| m.width > max || m.height > max) {
@@ -1837,10 +1833,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             //    coinciden y el mapa actual también lo generó la GPU.
             let (texture, view, bind_group) = {
                 let current = self.shadow.read().unwrap();
-                if current.gpu_owned
-                    && current.width == width
-                    && current.height == height
-                {
+                if current.gpu_owned && current.width == width && current.height == height {
                     let tex = Arc::clone(current.texture.as_ref().unwrap());
                     let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
                     (tex, view, None)
@@ -1894,10 +1887,8 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                     let total: u32 = sm.draw_ranges.iter().map(|r| r.1).sum();
                     if total > 0 {
                         rpass.set_vertex_buffer(0, sm.vertex_buffer.slice(..));
-                        rpass.set_index_buffer(
-                            sm.index_buffer.slice(..),
-                            wgpu::IndexFormat::Uint32,
-                        );
+                        rpass
+                            .set_index_buffer(sm.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
                         rpass.draw_indexed(0..total, 0, 0..1);
                     }
                 }
@@ -1917,17 +1908,14 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 
             // 5) Activar el mapa recién renderizado.
             let bind_group = match bind_group {
-                Some(()) => Arc::new(
-                    self.device
-                        .create_bind_group(&wgpu::BindGroupDescriptor {
-                            label: Some("Shadow Bind Group (GPU)"),
-                            layout: &self.shadow_layout,
-                            entries: &[wgpu::BindGroupEntry {
-                                binding: 0,
-                                resource: wgpu::BindingResource::TextureView(&view),
-                            }],
-                        }),
-                ),
+                Some(()) => Arc::new(self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("Shadow Bind Group (GPU)"),
+                    layout: &self.shadow_layout,
+                    entries: &[wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: wgpu::BindingResource::TextureView(&view),
+                    }],
+                })),
                 None => Arc::clone(&self.shadow.read().unwrap().bind_group),
             };
             *self.shadow.write().unwrap() = ShadowState {
@@ -2085,7 +2073,9 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 
         fn static_for_scene(&self, scene: &Scene) -> (Option<Arc<GpuMesh>>, usize) {
             let mut guard = self.static_batch.write().unwrap();
-            let Some(batch) = guard.as_ref() else { return (None, 0) };
+            let Some(batch) = guard.as_ref() else {
+                return (None, 0);
+            };
             let n = batch.static_n.min(scene.objects.len());
             if let Some(snapshot) = &batch.snapshot {
                 if !snapshot.matches(scene, n) {
@@ -2193,7 +2183,10 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 
         fn bind_group_for_object(&self, scene: &Scene, obj_i: usize) -> Arc<wgpu::BindGroup> {
             let material = &scene.objects[obj_i].material;
-            let revision = material.diffuse_texture.as_ref().map_or(0, Texture::revision);
+            let revision = material
+                .diffuse_texture
+                .as_ref()
+                .map_or(0, Texture::revision);
             let key = (revision, material.filter);
             let mut cache = self.texture_cache.write().unwrap();
             if let Some(binding) = cache.bindings.get(&key) {
@@ -2208,7 +2201,10 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                     Arc::clone(view)
                 } else {
                     let view = Arc::new(upload_diffuse_texture(
-                        &self.device, &self.queue, texture, cache.mipmaps_enabled,
+                        &self.device,
+                        &self.queue,
+                        texture,
+                        cache.mipmaps_enabled,
                     ));
                     self.texture_uploads.fetch_add(1, Ordering::Relaxed);
                     cache.views.insert(revision, Arc::clone(&view));
@@ -2256,12 +2252,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 
         /// Igual que `build_mesh_buffers` pero solo para los objetos
         /// `[from, to)` de la escena (M1: lote estático vs dinámico).
-        fn build_mesh_buffers_range(
-            &self,
-            scene: &Scene,
-            from: usize,
-            to: usize,
-        ) -> GpuMesh {
+        fn build_mesh_buffers_range(&self, scene: &Scene, from: usize, to: usize) -> GpuMesh {
             let mut vertices: Vec<GpuVertex> = Vec::new();
             let mut indices: Vec<u32> = Vec::new();
             let mut draw_ranges: Vec<(u32, u32, usize)> = Vec::new();
@@ -2302,17 +2293,21 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             }
 
             // wgpu 22: `create_buffer_init` viene del trait `DeviceExt`.
-            let vertex_buffer = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("Vertex Buffer"),
-                contents: bytemuck::cast_slice(&vertices),
-                usage: wgpu::BufferUsages::VERTEX,
-            });
+            let vertex_buffer = self
+                .device
+                .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("Vertex Buffer"),
+                    contents: bytemuck::cast_slice(&vertices),
+                    usage: wgpu::BufferUsages::VERTEX,
+                });
 
-            let index_buffer = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("Index Buffer"),
-                contents: bytemuck::cast_slice(&indices),
-                usage: wgpu::BufferUsages::INDEX,
-            });
+            let index_buffer = self
+                .device
+                .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("Index Buffer"),
+                    contents: bytemuck::cast_slice(&indices),
+                    usage: wgpu::BufferUsages::INDEX,
+                });
 
             GpuMesh {
                 vertex_buffer,
@@ -2334,7 +2329,17 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             format: wgpu::TextureFormat,
         ) {
             self.with_main_pipelines(format, |pipes| {
-                let encoder = self.encode_frame(scene, camera, color, depth, pipes, nova3d_render::retro_style::RetroSettings::default(), self.width, self.height, nova3d_render::fog::FogSettings::default());
+                let encoder = self.encode_frame(
+                    scene,
+                    camera,
+                    color,
+                    depth,
+                    pipes,
+                    nova3d_render::retro_style::RetroSettings::default(),
+                    self.width,
+                    self.height,
+                    nova3d_render::fog::FogSettings::default(),
+                );
                 self.queue.submit(Some(encoder.finish()));
             });
         }
@@ -2430,8 +2435,17 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             let fx_pipeline = self.fx_pipeline_for(out_format);
 
             self.with_main_pipelines(TARGET_FORMAT, |pipes| {
-                let mut encoder =
-                    self.encode_frame(scene, camera, scene_color, depth, pipes, nova3d_render::retro_style::RetroSettings::default(), width, height, nova3d_render::fog::FogSettings::default());
+                let mut encoder = self.encode_frame(
+                    scene,
+                    camera,
+                    scene_color,
+                    depth,
+                    pipes,
+                    nova3d_render::retro_style::RetroSettings::default(),
+                    width,
+                    height,
+                    nova3d_render::fog::FogSettings::default(),
+                );
                 let bind_group = self.fx_bind_group_for(scene_color);
                 {
                     let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -2480,8 +2494,17 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             let fx_pipeline = self.fx_pipeline_for(TARGET_FORMAT);
 
             self.with_main_pipelines(TARGET_FORMAT, |pipes| {
-                let mut encoder =
-                    self.encode_frame(scene, camera, &self.texture_view, &self.depth_view, pipes, nova3d_render::retro_style::RetroSettings::default(), self.width, self.height, nova3d_render::fog::FogSettings::default());
+                let mut encoder = self.encode_frame(
+                    scene,
+                    camera,
+                    &self.texture_view,
+                    &self.depth_view,
+                    pipes,
+                    nova3d_render::retro_style::RetroSettings::default(),
+                    self.width,
+                    self.height,
+                    nova3d_render::fog::FogSettings::default(),
+                );
 
                 // Fullscreen pass: textura de escena → efectos.
                 {
@@ -2516,42 +2539,97 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
         /// be Rgba8Unorm (use create_intermediate_color). Output must be linear
         /// RGBA8/BGRA8; rejecting sRGB avoids silently wrong byte-space color.
         pub fn render_retro_to_views(
-            &self, scene: &Scene, camera: &Camera,
-            scene_color: &wgpu::TextureView, depth: &wgpu::TextureView,
-            out: &wgpu::TextureView, out_format: wgpu::TextureFormat,
-            width: u32, height: u32, settings: nova3d_render::retro_style::RetroSettings,
+            &self,
+            scene: &Scene,
+            camera: &Camera,
+            scene_color: &wgpu::TextureView,
+            depth: &wgpu::TextureView,
+            out: &wgpu::TextureView,
+            out_format: wgpu::TextureFormat,
+            width: u32,
+            height: u32,
+            settings: nova3d_render::retro_style::RetroSettings,
         ) -> Result<(), String> {
-            self.render_effects_to_views(scene, camera, scene_color, depth, out, out_format, width, height, settings, nova3d_render::fog::FogSettings::default())
+            self.render_effects_to_views(
+                scene,
+                camera,
+                scene_color,
+                depth,
+                out,
+                out_format,
+                width,
+                height,
+                settings,
+                nova3d_render::fog::FogSettings::default(),
+            )
         }
 
         /// Render shared distance fog + retro to distinct views without readback.
         /// Same target/format constraints as render_retro_to_views.
         pub fn render_effects_to_views(
-            &self, scene: &Scene, camera: &Camera,
-            scene_color: &wgpu::TextureView, depth: &wgpu::TextureView,
-            out: &wgpu::TextureView, out_format: wgpu::TextureFormat,
-            width: u32, height: u32, settings: nova3d_render::retro_style::RetroSettings,
+            &self,
+            scene: &Scene,
+            camera: &Camera,
+            scene_color: &wgpu::TextureView,
+            depth: &wgpu::TextureView,
+            out: &wgpu::TextureView,
+            out_format: wgpu::TextureFormat,
+            width: u32,
+            height: u32,
+            settings: nova3d_render::retro_style::RetroSettings,
             fog: nova3d_render::fog::FogSettings,
         ) -> Result<(), String> {
-            if width == 0 || height == 0 { return Err("retro target dimensions must be nonzero".into()); }
-            if !matches!(out_format, wgpu::TextureFormat::Rgba8Unorm | wgpu::TextureFormat::Bgra8Unorm) {
-                return Err(format!("retro needs linear RGBA8/BGRA8 output, got {out_format:?}"));
+            if width == 0 || height == 0 {
+                return Err("retro target dimensions must be nonzero".into());
+            }
+            if !matches!(
+                out_format,
+                wgpu::TextureFormat::Rgba8Unorm | wgpu::TextureFormat::Bgra8Unorm
+            ) {
+                return Err(format!(
+                    "retro needs linear RGBA8/BGRA8 output, got {out_format:?}"
+                ));
             }
             let settings = settings.normalized();
-            let uniforms = GpuFxUniforms { params: [0.0; 4], dims: [width as f32, height as f32, settings.color_bits as f32, if settings.dither {1.0} else {0.0}] };
-            self.queue.write_buffer(&self.fx_uniform_buffer, 0, bytemuck::bytes_of(&uniforms));
+            let uniforms = GpuFxUniforms {
+                params: [0.0; 4],
+                dims: [
+                    width as f32,
+                    height as f32,
+                    settings.color_bits as f32,
+                    if settings.dither { 1.0 } else { 0.0 },
+                ],
+            };
+            self.queue
+                .write_buffer(&self.fx_uniform_buffer, 0, bytemuck::bytes_of(&uniforms));
             let pipeline = self.fx_pipeline_for(out_format);
             self.with_main_pipelines(TARGET_FORMAT, |pipes| {
-                let mut encoder = self.encode_frame(scene, camera, scene_color, depth, pipes, settings, width, height, fog);
+                let mut encoder = self.encode_frame(
+                    scene,
+                    camera,
+                    scene_color,
+                    depth,
+                    pipes,
+                    settings,
+                    width,
+                    height,
+                    fog,
+                );
                 let bind_group = self.fx_bind_group_for(scene_color);
                 {
                     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                         label: Some("Retro color pass"),
                         color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                            view: out, resolve_target: None,
-                            ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
+                            view: out,
+                            resolve_target: None,
+                            ops: wgpu::Operations {
+                                load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                                store: wgpu::StoreOp::Store,
+                            },
                         })],
-                        depth_stencil_attachment: None, timestamp_writes: None, occlusion_query_set: None,
+                        depth_stencil_attachment: None,
+                        timestamp_writes: None,
+                        occlusion_query_set: None,
                     });
                     pass.set_pipeline(&pipeline);
                     pass.set_bind_group(0, &bind_group, &[]);
@@ -2564,28 +2642,69 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 
         /// Offscreen retro render and synchronous readback. GPU alpha/depth
         /// retain the existing backend limitations (opaque / placeholder depth).
-        pub fn render_with_retro(&self, scene: &Scene, camera: &Camera, settings: nova3d_render::retro_style::RetroSettings) -> Framebuffer {
-            self.render_with_effects(scene, camera, settings, nova3d_render::fog::FogSettings::default())
+        pub fn render_with_retro(
+            &self,
+            scene: &Scene,
+            camera: &Camera,
+            settings: nova3d_render::retro_style::RetroSettings,
+        ) -> Framebuffer {
+            self.render_with_effects(
+                scene,
+                camera,
+                settings,
+                nova3d_render::fog::FogSettings::default(),
+            )
         }
 
         /// Offscreen fog + retro render, with synchronous RGBA readback.
         /// The returned depth still has the legacy placeholder value.
-        pub fn render_with_effects(&self, scene: &Scene, camera: &Camera, settings: nova3d_render::retro_style::RetroSettings, fog: nova3d_render::fog::FogSettings) -> Framebuffer {
+        pub fn render_with_effects(
+            &self,
+            scene: &Scene,
+            camera: &Camera,
+            settings: nova3d_render::retro_style::RetroSettings,
+            fog: nova3d_render::fog::FogSettings,
+        ) -> Framebuffer {
             let settings = settings.normalized();
-            let uniforms = GpuFxUniforms { params: [0.0; 4], dims: [self.width as f32, self.height as f32, settings.color_bits as f32, if settings.dither {1.0} else {0.0}] };
-            self.queue.write_buffer(&self.fx_uniform_buffer, 0, bytemuck::bytes_of(&uniforms));
+            let uniforms = GpuFxUniforms {
+                params: [0.0; 4],
+                dims: [
+                    self.width as f32,
+                    self.height as f32,
+                    settings.color_bits as f32,
+                    if settings.dither { 1.0 } else { 0.0 },
+                ],
+            };
+            self.queue
+                .write_buffer(&self.fx_uniform_buffer, 0, bytemuck::bytes_of(&uniforms));
             let pipeline = self.fx_pipeline_for(TARGET_FORMAT);
             self.with_main_pipelines(TARGET_FORMAT, |pipes| {
-                let mut encoder = self.encode_frame(scene, camera, &self.texture_view, &self.depth_view, pipes, settings, self.width, self.height, fog);
+                let mut encoder = self.encode_frame(
+                    scene,
+                    camera,
+                    &self.texture_view,
+                    &self.depth_view,
+                    pipes,
+                    settings,
+                    self.width,
+                    self.height,
+                    fog,
+                );
                 let bind_group = self.fx_bind_group_for(&self.texture_view);
                 {
                     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                         label: Some("Retro color pass (offscreen)"),
                         color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                            view: &self.fx_view, resolve_target: None,
-                            ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
+                            view: &self.fx_view,
+                            resolve_target: None,
+                            ops: wgpu::Operations {
+                                load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                                store: wgpu::StoreOp::Store,
+                            },
                         })],
-                        depth_stencil_attachment: None, timestamp_writes: None, occlusion_query_set: None,
+                        depth_stencil_attachment: None,
+                        timestamp_writes: None,
+                        occlusion_query_set: None,
                     });
                     pass.set_pipeline(&pipeline);
                     pass.set_bind_group(0, &bind_group, &[]);
@@ -2618,31 +2737,59 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             let settings = settings.normalized();
             let uniforms = GpuFxUniforms {
                 params: [0.0; 4],
-                dims: [self.width as f32, self.height as f32, settings.color_bits as f32, if settings.dither {1.0} else {0.0}],
+                dims: [
+                    self.width as f32,
+                    self.height as f32,
+                    settings.color_bits as f32,
+                    if settings.dither { 1.0 } else { 0.0 },
+                ],
             };
-            self.queue.write_buffer(&self.fx_uniform_buffer, 0, bytemuck::bytes_of(&uniforms));
+            self.queue
+                .write_buffer(&self.fx_uniform_buffer, 0, bytemuck::bytes_of(&uniforms));
             let pipeline = self.fx_pipeline_for(TARGET_FORMAT);
             self.with_main_pipelines(TARGET_FORMAT, |pipes| {
-                let extent = wgpu::Extent3d { width: self.width, height: self.height, depth_or_array_layers: 1 };
+                let extent = wgpu::Extent3d {
+                    width: self.width,
+                    height: self.height,
+                    depth_or_array_layers: 1,
+                };
                 let depth = self.device.create_texture(&wgpu::TextureDescriptor {
                     label: Some("Color and Depth Capture Texture"),
-                    size: extent, mip_level_count: 1, sample_count: 1,
+                    size: extent,
+                    mip_level_count: 1,
+                    sample_count: 1,
                     dimension: wgpu::TextureDimension::D2,
                     format: wgpu::TextureFormat::Depth32Float,
                     usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
                     view_formats: &[],
                 });
                 let depth_view = depth.create_view(&wgpu::TextureViewDescriptor::default());
-                let mut encoder = self.encode_frame(scene, camera, &self.texture_view, &depth_view, pipes, settings, self.width, self.height, fog);
+                let mut encoder = self.encode_frame(
+                    scene,
+                    camera,
+                    &self.texture_view,
+                    &depth_view,
+                    pipes,
+                    settings,
+                    self.width,
+                    self.height,
+                    fog,
+                );
                 let bind_group = self.fx_bind_group_for(&self.texture_view);
                 {
                     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                         label: Some("Retro color pass (color and depth capture)"),
                         color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                            view: &self.fx_view, resolve_target: None,
-                            ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
+                            view: &self.fx_view,
+                            resolve_target: None,
+                            ops: wgpu::Operations {
+                                load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                                store: wgpu::StoreOp::Store,
+                            },
                         })],
-                        depth_stencil_attachment: None, timestamp_writes: None, occlusion_query_set: None,
+                        depth_stencil_attachment: None,
+                        timestamp_writes: None,
+                        occlusion_query_set: None,
                     });
                     pass.set_pipeline(&pipeline);
                     pass.set_bind_group(0, &bind_group, &[]);
@@ -2664,17 +2811,32 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                     (&depth, wgpu::TextureAspect::DepthOnly, plane_bytes),
                 ] {
                     encoder.copy_texture_to_buffer(
-                        wgpu::ImageCopyTexture { texture, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect },
-                        wgpu::ImageCopyBuffer { buffer: &buffer, layout: wgpu::ImageDataLayout { offset, bytes_per_row: Some(padded as u32), rows_per_image: None } },
+                        wgpu::ImageCopyTexture {
+                            texture,
+                            mip_level: 0,
+                            origin: wgpu::Origin3d::ZERO,
+                            aspect,
+                        },
+                        wgpu::ImageCopyBuffer {
+                            buffer: &buffer,
+                            layout: wgpu::ImageDataLayout {
+                                offset,
+                                bytes_per_row: Some(padded as u32),
+                                rows_per_image: None,
+                            },
+                        },
                         extent,
                     );
                 }
                 self.queue.submit(Some(encoder.finish()));
                 let slice = buffer.slice(..);
                 let (tx, rx) = std::sync::mpsc::channel();
-                slice.map_async(wgpu::MapMode::Read, move |result| { let _ = tx.send(result); });
+                slice.map_async(wgpu::MapMode::Read, move |result| {
+                    let _ = tx.send(result);
+                });
                 self.device.poll(wgpu::Maintain::Wait);
-                rx.recv().map_err(|e| format!("color/depth readback channel: {e}"))?
+                rx.recv()
+                    .map_err(|e| format!("color/depth readback channel: {e}"))?
                     .map_err(|e| format!("color/depth readback mapping: {e}"))?;
                 let data = slice.get_mapped_range();
                 let mut frame = Framebuffer::new(self.width, self.height);
@@ -2686,7 +2848,8 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                         let d = depth_start + x * 4;
                         let pixel = &mut frame.pixels[y * self.width as usize + x];
                         pixel.color = [data[c], data[c + 1], data[c + 2], 255];
-                        pixel.depth = f32::from_ne_bytes([data[d], data[d + 1], data[d + 2], data[d + 3]]);
+                        pixel.depth =
+                            f32::from_ne_bytes([data[d], data[d + 1], data[d + 2], data[d + 3]]);
                     }
                 }
                 drop(data);
@@ -2736,8 +2899,12 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                     return f(p);
                 }
             }
-            let pipelines =
-                create_main_pipelines(&self.device, &self.bind_group_layout, &self.shadow_layout, format);
+            let pipelines = create_main_pipelines(
+                &self.device,
+                &self.bind_group_layout,
+                &self.shadow_layout,
+                format,
+            );
             let mut cache = self.pipeline_cache.write().unwrap();
             let p = cache.entry(format).or_insert(pipelines);
             f(p)
@@ -2752,7 +2919,10 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                     &self.texture_view,
                     &self.depth_view,
                     pipes,
-                    nova3d_render::retro_style::RetroSettings::default(), self.width, self.height, nova3d_render::fog::FogSettings::default(),
+                    nova3d_render::retro_style::RetroSettings::default(),
+                    self.width,
+                    self.height,
+                    nova3d_render::fog::FogSettings::default(),
                 );
                 self.readback_texture(scene, &self.texture, encoder)
             })
@@ -2786,16 +2956,28 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                 // retain their original usage flags and do not pay for a copy.
                 let depth = self.device.create_texture(&wgpu::TextureDescriptor {
                     label: Some("Main Depth Readback Texture"),
-                    size: wgpu::Extent3d { width: self.width, height: self.height, depth_or_array_layers: 1 },
-                    mip_level_count: 1, sample_count: 1, dimension: wgpu::TextureDimension::D2,
+                    size: wgpu::Extent3d {
+                        width: self.width,
+                        height: self.height,
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
                     format: wgpu::TextureFormat::Depth32Float,
                     usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
                     view_formats: &[],
                 });
                 let depth_view = depth.create_view(&wgpu::TextureViewDescriptor::default());
                 let mut encoder = self.encode_frame(
-                    scene, camera, &self.texture_view, &depth_view, pipes,
-                    settings.normalized(), self.width, self.height,
+                    scene,
+                    camera,
+                    &self.texture_view,
+                    &depth_view,
+                    pipes,
+                    settings.normalized(),
+                    self.width,
+                    self.height,
                     nova3d_render::fog::FogSettings::default(),
                 );
                 let row_bytes = u64::from(self.width) * 4;
@@ -2808,23 +2990,34 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                 });
                 encoder.copy_texture_to_buffer(
                     wgpu::ImageCopyTexture {
-                        texture: &depth, mip_level: 0,
-                        origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::DepthOnly,
+                        texture: &depth,
+                        mip_level: 0,
+                        origin: wgpu::Origin3d::ZERO,
+                        aspect: wgpu::TextureAspect::DepthOnly,
                     },
                     wgpu::ImageCopyBuffer {
                         buffer: &buffer,
                         layout: wgpu::ImageDataLayout {
-                            offset: 0, bytes_per_row: Some(padded as u32), rows_per_image: None,
+                            offset: 0,
+                            bytes_per_row: Some(padded as u32),
+                            rows_per_image: None,
                         },
                     },
-                    wgpu::Extent3d { width: self.width, height: self.height, depth_or_array_layers: 1 },
+                    wgpu::Extent3d {
+                        width: self.width,
+                        height: self.height,
+                        depth_or_array_layers: 1,
+                    },
                 );
                 self.queue.submit(Some(encoder.finish()));
                 let slice = buffer.slice(..);
                 let (tx, rx) = std::sync::mpsc::channel();
-                slice.map_async(wgpu::MapMode::Read, move |result| { let _ = tx.send(result); });
+                slice.map_async(wgpu::MapMode::Read, move |result| {
+                    let _ = tx.send(result);
+                });
                 self.device.poll(wgpu::Maintain::Wait);
-                rx.recv().map_err(|e| format!("depth readback channel: {e}"))?
+                rx.recv()
+                    .map_err(|e| format!("depth readback channel: {e}"))?
                     .map_err(|e| format!("depth readback mapping: {e}"))?;
                 let data = slice.get_mapped_range();
                 let mut out = Vec::with_capacity(self.width as usize * self.height as usize);
@@ -2856,14 +3049,27 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             fog: nova3d_render::fog::FogSettings,
         ) -> wgpu::CommandEncoder {
             // Prune resources no longer referenced by the current scene.
-            let active: HashSet<(u64, FilterMode)> = scene.objects.iter().map(|object| {
-                (object.material.diffuse_texture.as_ref().map_or(0, Texture::revision), object.material.filter)
-            }).collect();
+            let active: HashSet<(u64, FilterMode)> = scene
+                .objects
+                .iter()
+                .map(|object| {
+                    (
+                        object
+                            .material
+                            .diffuse_texture
+                            .as_ref()
+                            .map_or(0, Texture::revision),
+                        object.material.filter,
+                    )
+                })
+                .collect();
             let active_versions: HashSet<u64> = active.iter().map(|key| key.0).collect();
             {
                 let mut cache = self.texture_cache.write().unwrap();
                 cache.bindings.retain(|key, _| active.contains(key));
-                cache.views.retain(|version, _| active_versions.contains(version));
+                cache
+                    .views
+                    .retain(|version, _| active_versions.contains(version));
             }
 
             // ---- Uniforms ----
@@ -2885,7 +3091,10 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                 if scene.lights.len() <= MAX_LIGHTS
                     && maps.iter().all(|(i, _)| {
                         *i < scene.lights.len()
-                            && !matches!(scene.lights[*i], nova3d_scene::light::Light::Ambient { .. })
+                            && !matches!(
+                                scene.lights[*i],
+                                nova3d_scene::light::Light::Ambient { .. }
+                            )
                     })
                 {
                     maps.clone()
@@ -2939,18 +3148,46 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                 shadow_params: [sh_bias, sh_dark, sh_pcf as f32, sh_w as f32],
                 shadow_params2: [sh_h as f32, 0.0, 0.0, 0.0],
                 shadow2_light_vp: [
-                    [lm2[0], lm2[4], lm2[8], lm2[12]], [lm2[1], lm2[5], lm2[9], lm2[13]],
-                    [lm2[2], lm2[6], lm2[10], lm2[14]], [lm2[3], lm2[7], lm2[11], lm2[15]],
+                    [lm2[0], lm2[4], lm2[8], lm2[12]],
+                    [lm2[1], lm2[5], lm2[9], lm2[13]],
+                    [lm2[2], lm2[6], lm2[10], lm2[14]],
+                    [lm2[3], lm2[7], lm2[11], lm2[15]],
                 ],
-                shadow2_params: [second.bias, second.darkness, second.pcf as f32, second.width as f32],
+                shadow2_params: [
+                    second.bias,
+                    second.darkness,
+                    second.pcf as f32,
+                    second.width as f32,
+                ],
                 shadow2_params2: [second.height as f32, 0.0, 0.0, 0.0],
-                per_light: [(!per_light.is_empty()) as u32, per_light.first().map_or(0, |x|x.0 as u32), per_light.get(1).map_or(0, |x|x.0 as u32), per_light.len() as u32],
-                retro: [retro.normalized().vertex_snap, target_width as f32, target_height as f32, {
-                    let cache = self.texture_cache.read().unwrap();
-                    if cache.mipmaps_enabled && cache.anisotropic_4x { 1.0 } else { 0.0 }
-                }],
+                per_light: [
+                    (!per_light.is_empty()) as u32,
+                    per_light.first().map_or(0, |x| x.0 as u32),
+                    per_light.get(1).map_or(0, |x| x.0 as u32),
+                    per_light.len() as u32,
+                ],
+                retro: [
+                    retro.normalized().vertex_snap,
+                    target_width as f32,
+                    target_height as f32,
+                    {
+                        let cache = self.texture_cache.read().unwrap();
+                        if cache.mipmaps_enabled && cache.anisotropic_4x {
+                            1.0
+                        } else {
+                            0.0
+                        }
+                    },
+                ],
                 fog: fog.map_or([0.0; 4], |f| [f.start, f.end, f.opacity, 1.0]),
-                fog_color: fog.map_or([0.0; 4], |f| [f.color.r, f.color.g, f.color.b, if camera.ortho.is_some() {1.0} else {0.0}]),
+                fog_color: fog.map_or([0.0; 4], |f| {
+                    [
+                        f.color.r,
+                        f.color.g,
+                        f.color.b,
+                        if camera.ortho.is_some() { 1.0 } else { 0.0 },
+                    ]
+                }),
                 fog_camera: [camera.near, camera.far, 0.0, 0.0],
             };
 
@@ -2975,8 +3212,7 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                         intensity,
                         range,
                     } => {
-                        uniforms.light_dirs[i] =
-                            [position.x, position.y, position.z, *intensity];
+                        uniforms.light_dirs[i] = [position.x, position.y, position.z, *intensity];
                         uniforms.light_colors[i] = [color.r, color.g, color.b, 2.0];
                         uniforms.light_params[i] = [*range, 0.0, 0.0, 0.0];
                     }
@@ -2989,11 +3225,9 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                         inner_angle,
                         outer_angle,
                     } => {
-                        uniforms.light_dirs[i] =
-                            [position.x, position.y, position.z, *intensity];
+                        uniforms.light_dirs[i] = [position.x, position.y, position.z, *intensity];
                         uniforms.light_colors[i] = [color.r, color.g, color.b, 3.0];
-                        uniforms.light_params[i] =
-                            [*range, direction.x, direction.y, direction.z];
+                        uniforms.light_params[i] = [*range, direction.x, direction.y, direction.z];
                         uniforms.light_params2[i] =
                             [inner_angle.cos(), outer_angle.cos(), 0.0, 0.0];
                     }
@@ -3059,10 +3293,8 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                         false
                     } else {
                         rpass.set_vertex_buffer(0, sm.vertex_buffer.slice(..));
-                        rpass.set_index_buffer(
-                            sm.index_buffer.slice(..),
-                            wgpu::IndexFormat::Uint32,
-                        );
+                        rpass
+                            .set_index_buffer(sm.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
                         for (start, count, obj_i) in draw_groups(scene, &sm.draw_ranges) {
                             let bind_group = self.bind_group_for_object(scene, obj_i);
                             rpass.set_bind_group(0, &bind_group, &[]);
@@ -3166,12 +3398,8 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
                         let src_row = &data[y * stride..y * stride + row_bytes];
                         let dst = y * self.width as usize;
                         for x in 0..self.width as usize {
-                            fb.pixels[dst + x].color = [
-                                src_row[x * 4],
-                                src_row[x * 4 + 1],
-                                src_row[x * 4 + 2],
-                                255,
-                            ];
+                            fb.pixels[dst + x].color =
+                                [src_row[x * 4], src_row[x * 4 + 1], src_row[x * 4 + 2], 255];
                             fb.pixels[dst + x].depth = 0.5; // placeholder
                         }
                     }
@@ -3222,32 +3450,65 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     impl StaticObjectSnapshot {
         fn material(obj: &nova3d_scene::scene::Object) -> [u32; 8] {
             let m = &obj.material;
-            [m.albedo.r, m.albedo.g, m.albedo.b, m.specular.r,
-             m.specular.g, m.specular.b, m.shininess, m.normalized_depth_bias()].map(f32::to_bits)
+            [
+                m.albedo.r,
+                m.albedo.g,
+                m.albedo.b,
+                m.specular.r,
+                m.specular.g,
+                m.specular.b,
+                m.shininess,
+                m.normalized_depth_bias(),
+            ]
+            .map(f32::to_bits)
         }
         fn vertex(v: &nova3d_core::mesh::Vertex) -> [u32; 8] {
-            [v.position.x, v.position.y, v.position.z, v.normal.x,
-             v.normal.y, v.normal.z, v.uv.x, v.uv.y].map(f32::to_bits)
+            [
+                v.position.x,
+                v.position.y,
+                v.position.z,
+                v.normal.x,
+                v.normal.y,
+                v.normal.z,
+                v.uv.x,
+                v.uv.y,
+            ]
+            .map(f32::to_bits)
         }
     }
     impl StaticSnapshot {
         fn capture(scene: &Scene, n: usize) -> Self {
-            Self(scene.objects.iter().take(n).map(|obj| StaticObjectSnapshot {
-                transform: obj.transform.m.map(f32::to_bits),
-                material: StaticObjectSnapshot::material(obj),
-                vertices: obj.mesh.vertices.iter().map(StaticObjectSnapshot::vertex).collect(),
-                indices: obj.mesh.indices.clone(),
-            }).collect())
+            Self(
+                scene
+                    .objects
+                    .iter()
+                    .take(n)
+                    .map(|obj| StaticObjectSnapshot {
+                        transform: obj.transform.m.map(f32::to_bits),
+                        material: StaticObjectSnapshot::material(obj),
+                        vertices: obj
+                            .mesh
+                            .vertices
+                            .iter()
+                            .map(StaticObjectSnapshot::vertex)
+                            .collect(),
+                        indices: obj.mesh.indices.clone(),
+                    })
+                    .collect(),
+            )
         }
         fn matches(&self, scene: &Scene, n: usize) -> bool {
-            self.0.len() == n && self.0.iter().zip(&scene.objects).all(|(a, b)| {
-                a.transform == b.transform.m.map(f32::to_bits)
-                    && a.material == StaticObjectSnapshot::material(b)
-                    && a.indices == b.mesh.indices
-                    && a.vertices.len() == b.mesh.vertices.len()
-                    && a.vertices.iter().zip(&b.mesh.vertices).all(|(a, b)|
-                        *a == StaticObjectSnapshot::vertex(b))
-            })
+            self.0.len() == n
+                && self.0.iter().zip(&scene.objects).all(|(a, b)| {
+                    a.transform == b.transform.m.map(f32::to_bits)
+                        && a.material == StaticObjectSnapshot::material(b)
+                        && a.indices == b.mesh.indices
+                        && a.vertices.len() == b.mesh.vertices.len()
+                        && a.vertices
+                            .iter()
+                            .zip(&b.mesh.vertices)
+                            .all(|(a, b)| *a == StaticObjectSnapshot::vertex(b))
+                })
         }
     }
 
@@ -3296,16 +3557,19 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 
         #[test]
         fn draw_groups_fusiona_mismo_material_consecutivo() {
+            use crate::Scene;
             use nova3d_core::material::Material;
             use nova3d_core::primitives;
             use nova3d_scene::scene::Object;
-            use crate::Scene;
             let mut scene = Scene::new();
             // La huella agrupa por TEXTURA: un material texturizado vs uno sin
             // textura (fallback blanco) son grupos distintos. Dos mates de
             // distinto color SÍ comparten grupo (el albedo va por vértice).
             let mat = Material::textured(nova3d_core::texture::Texture::checker(
-                8, 2, nova3d_core::color::Color::WHITE, nova3d_core::color::Color::BLACK,
+                8,
+                2,
+                nova3d_core::color::Color::WHITE,
+                nova3d_core::color::Color::BLACK,
             ));
             let otra = Material::matte(nova3d_core::color::Color::BLACK);
             for _ in 0..3 {
@@ -3329,14 +3593,24 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             let blue = Material::textured(Texture::solid(Color::BLUE, 2, 2));
             let mut red_nearest = red.clone();
             red_nearest.filter = FilterMode::Nearest;
-            for material in [red.clone(), red.clone(), blue, red_nearest, Material::default()] {
+            for material in [
+                red.clone(),
+                red.clone(),
+                blue,
+                red_nearest,
+                Material::default(),
+            ] {
                 scene.add_object(Object::new(nova3d_core::primitives::cube(1.0), material));
             }
             let ranges = [(0, 3, 0), (3, 3, 1), (6, 3, 2), (9, 3, 3), (12, 3, 4)];
-            assert_eq!(super::draw_groups(&scene, &ranges),
-                       vec![(0, 6, 0), (6, 3, 2), (9, 3, 3), (12, 3, 4)]);
-            assert_eq!(super::draw_groups(&scene, &[(0, 3, 0), (4, 3, 1)]),
-                       vec![(0, 3, 0), (4, 3, 1)]);
+            assert_eq!(
+                super::draw_groups(&scene, &ranges),
+                vec![(0, 6, 0), (6, 3, 2), (9, 3, 3), (12, 3, 4)]
+            );
+            assert_eq!(
+                super::draw_groups(&scene, &[(0, 3, 0), (4, 3, 1)]),
+                vec![(0, 3, 0), (4, 3, 1)]
+            );
             assert!(super::draw_groups(&scene, &[]).is_empty());
         }
 

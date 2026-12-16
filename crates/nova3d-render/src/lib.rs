@@ -25,25 +25,27 @@ pub mod rasterizer;
 pub mod render_extras;
 pub mod renderer;
 pub mod retro_style;
-pub mod shadow;
 pub mod shader;
+pub mod shadow;
 pub mod sorting;
 
 // Superficie plana equivalente a la histórica del crate raíz.
+pub use backend::{Backend, RenderMode};
+pub use framebuffer::{Framebuffer, Pixel};
 pub use nova3d_core::{
-    color::Color, material::{Material, ShadeMode}, mesh::{Mesh, Vertex},
+    color::Color,
+    material::{Material, ShadeMode},
+    mesh::{Mesh, Vertex},
     texture::{FilterMode, Texture},
 };
 pub use nova3d_math as math;
+pub use nova3d_math::{Mat4, Quat, Vec2, Vec3, Vec4};
 pub use nova3d_scene as scene;
 pub use nova3d_scene as camera;
 pub use nova3d_scene as light;
-pub use nova3d_math::{Mat4, Quat, Vec2, Vec3, Vec4};
 pub use nova3d_scene::camera::Camera;
 pub use nova3d_scene::light::Light;
 pub use nova3d_scene::scene::{Object, Scene, Transform};
-pub use backend::{Backend, RenderMode};
-pub use framebuffer::{Framebuffer, Pixel};
 pub use renderer::{Renderer, SoftwareBackend};
 pub mod arena;
 pub mod framegraph;

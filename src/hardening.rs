@@ -4,9 +4,9 @@
 
 #[cfg(test)]
 mod tests {
-    use nova3d_math::Vec3;
-    use nova3d_core::primitives;
     use crate::{Camera, Material, Object, Renderer, Scene, Transform, World};
+    use nova3d_core::primitives;
+    use nova3d_math::Vec3;
 
     #[test]
     fn empty_scene_renders_without_panic() {

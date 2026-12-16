@@ -1,5 +1,5 @@
-use nova3d::flat_controller::{walk_delta, FlatWorld};
 use nova3d::math::Vec3;
+use nova3d_demo::flat_controller::{walk_delta, FlatWorld};
 use proptest::prelude::*;
 
 fn v(x: f32, z: f32) -> Vec3 {

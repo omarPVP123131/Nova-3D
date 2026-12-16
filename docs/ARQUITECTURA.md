@@ -1,8 +1,9 @@
 # Arquitectura de Nova 3D
 
-Motor 3D en Rust organizado como **workspace de 8 crates** con un crate
-facade (`nova3d`) que preserva la API pública histórica. Las direcciones
-de dependencia son acíclicas y de una sola vía.
+Motor 3D en Rust organizado como **workspace de 9 crates**: 8 de motor
+más `nova3d-demo` (la demo jugable, fuera de `default-members`), con un
+crate facade (`nova3d`) que preserva la API pública histórica. Las
+direcciones de dependencia son acíclicas y de una sola vía.
 
 ```
                     nova3d-math (hoja: vec, mat4, quat, dual_quat,
@@ -38,20 +39,29 @@ de dependencia son acíclicas y de una sola vía.
   nova3d-audio ── audio, audio_wav, audio_out (feature output → cpal)
 
   nova3d (facade, src/) ── reexportaciones con la forma pública exacta
-        + capas de juego/herramientas aún no extraídas (etapa 6)
+        + módulos utilitarios generales (showcase, world_render,
+          multi_camera, serialize, diagnostics, hierarchy, perf_ci,
+          hardening, errors, logging, macros, gizmo)
         + gpu_backend reexportado de nova3d-gpu
+        │
+  nova3d-demo ── capa de juego: gameplay, ai, physics, pathfinding,
+                 particles, strategy, character, editor, ui, town,
+                 flat_controller, scripting, cvars, i18n… + bin
+                 `nova-demo` (FUERA del default-members; deps path)
 ```
 
 ## Qué vive en `src/` y por qué
 
-`src/` **no es el motor**: es (1) el crate facade `nova3d` — `lib.rs`
-solo reexporta (`pub use nova3d_X as …`) manteniendo intactos los
-espacios de nombres históricos (`nova3d::gpu_backend`, `nova3d::ecs`,
-`nova3d::math`…) para que demo y usuarios externos no cambien ni una
-línea; y (2) la **capa de juego** pendiente de la etapa 6 (game,
-gameplay, ai, physics, character, editor, ui, town, showcase, main.rs…)
-cuya extracción es una decisión de producto (¿motor o juego?), no
-técnica. El plan completo está en `docs/CRATES.md`.
+`src/` es (1) el crate facade `nova3d` — `lib.rs` solo reexporta
+(`pub use nova3d_X as …`) manteniendo intactos los espacios de nombres
+históricos (`nova3d::gpu_backend`, `nova3d::ecs`, `nova3d::math`…) para
+que demo y usuarios externos no cambien ni una línea; y (2) módulos
+**utilitarios generales del motor** que dependen de varios crates a la
+vez (`showcase`, `world_render`, `multi_camera`, `serialize`,
+`diagnostics`, `hierarchy`, `perf_ci`, `hardening`, `errors`, `logging`,
+`macros`, `gizmo`). La **capa de juego** ya no vive aquí: desde la etapa
+6 es el crate `nova3d-demo`, separado del producto por decisión de
+producto («el motor es la herramienta; el juego es una demo»).
 
 ## Capas funcionales (vista por dominio)
 
@@ -73,9 +83,12 @@ técnica. El plan completo está en `docs/CRATES.md`.
   OBJ, atlas, VFS, validación; IK de dos huesos para poses.
 - **ECS** — `nova3d-ecs`: mundo/consultas/sistemas/scheduler/eventos.
 - **Audio** — `nova3d-audio`: canales, WAV, salida cpal (feature).
-- **Juego/herramientas (facade)** — `game`, `gameplay`, `ai`,
-  `physics`, `editor`, `ui`… y el binario `nova3d` (`main.rs`,
-  showcase y demos).
+- **Demo (juego)** — `nova3d-demo`: gameplay, ai, physics,
+  pathfinding, particles, strategy, character, editor, ui, town,
+  flat_controller, scripting, cvars, i18n, procgen, prefab, undo… y el
+  binario `nova-demo` (render offline del showcase/OBJ). Espejo plano de
+  la API antigua para que los consumidores de la capa de juego no
+  cambien (`pub use physics::{KinematicBody, …}`).
 
 ## Features
 
@@ -87,12 +100,17 @@ técnica. El plan completo está en `docs/CRATES.md`.
 | `animated-gltf` | GLB animado | facade → `nova3d-assets/animated-gltf` |
 | `image-formats` | códecs extra | facade → `nova3d-core/image-formats` |
 | `editor` / `network` | experimentales | facade |
+| demo `gpu` / `audio` | features de `nova3d-demo` | reenvían a `nova3d/*` |
 
 ## Verificación de esta arquitectura
 
-- `cargo test --release`: 362 tests (default, sin ash) en verde.
+- `cargo test --release`: 255 tests del motor (default-members, sin
+  ash) en verde; `cargo test --release -p nova3d-demo`: 107 tests de la
+  demo (362 en total, el mismo inventario que antes de la separación).
 - `cargo check --features gpu,audio`: verde (en CI con RAM; el crate
   gpu tiene además su job propio con tests WGSL).
+- `cargo build --release` desde la raíz **no compila** ni la demo ni
+  ash: el motor es librería pura y `default-members` lo garantiza.
 - Paridad CPU/GPU: hashes de píxeles del arnés canónico idénticos en
   cada extracción (`benchmarks/*.log`).
 - La demo (espacio liminal) type-chequea contra el workspace y contra

@@ -1,7 +1,7 @@
 //! Undo/redo tests (M8-114).
 
 use nova3d::ecs::World;
-use nova3d::undo::{Command, UndoRedo};
+use nova3d_demo::undo::{Command, UndoRedo};
 
 #[derive(Default)]
 struct Counter(i32);

@@ -2,8 +2,8 @@
 //! Scene extras: BVH (M6-82), occlusion culling (M6-81),
 //! world partition (M6-87), tessellation (M1-20).
 
-use nova3d_math::Vec3;
 use nova3d_core::mesh::Vertex;
+use nova3d_math::Vec3;
 
 // ---- BVH (M6-82) ----
 

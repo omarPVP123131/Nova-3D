@@ -8,7 +8,8 @@ An **optional GPU backend** (`gpu` feature) built on [wgpu](https://wgpu.rs) 22
 (Vulkan/DX12/Metal) is also available for the same scenes; see
 [`GPU_TESTING.md`](docs/GPU_TESTING.md).
 
-It is structured as a small game-engine-style library plus a demo binary.
+It is a **pure library** — the engine ships no binary. The playable demo lives
+in a separate `nova3d-demo` crate and is **not** part of the engine product.
 
 > **Texture API change:** textures now use shared copy-on-write pixels and
 > content revisions. See [`INFORME-RECURSOS-Y-VENTANA.md`](docs/informes/INFORME-RECURSOS-Y-VENTANA.md)
@@ -50,8 +51,15 @@ unchanged):
 | `nova3d-gpu` | the wgpu backend (kept out of `default-members`: daily builds skip ash) |
 | `nova3d-audio` | channels, WAV, cpal output (feature) |
 
-`src/` also hosts the **game layer** (gameplay, ai, physics, editor,
-showcase and the `nova3d` binary) pending the final workspace stage.
+A ninth crate, **`nova3d-demo`** (`crates/nova3d-demo/`), hosts the game layer —
+gameplay, AI, physics, pathfinding, particles, editor, strategy, UI, i18n,
+the flat controller, the showcase world and the `nova-demo` binary. It is
+outside `default-members`: building or testing the engine by default never
+compiles demo code. The compatibility facade (`src/lib.rs`) keeps the general
+utility modules (`showcase`, `world_render`, `multi_camera`, `serialize`,
+`diagnostics`, `hierarchy`, `perf_ci`, `hardening`, `errors`, `logging`,
+`macros`, `gizmo`) and re-exports the crates' public APIs; public paths are
+unchanged.
 See [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) and
 [`docs/CRATES.md`](docs/CRATES.md).
 
@@ -64,19 +72,31 @@ Use `world.is_alive(entity)` to check a generational handle. This is a breaking
 change to the pre-1.0 API. `Arena::alloc_bytes` now accepts only nonzero
 power-of-two alignment values and can consume padding to align the address.
 
-## Build & run
+## Build the engine
 
-Requirements: a stable Rust toolchain (tested with 1.100.1; no MSRV pinned
-yet), a C compiler, and on Linux the window libraries used by `minifb`
-(`libx11-dev`; Wayland dev packages if applicable). On modest machines or
-CI, limiting parallelism with `-j1` keeps memory usage low.
+Requirements: a stable Rust toolchain (MSRV **1.88**; tested with 1.100.1), a C
+compiler, and on Linux the window libraries used by `minifb` (`libx11-dev`;
+Wayland dev packages if applicable). On modest machines or CI, limiting
+parallelism with `-j1` keeps memory usage low.
+
+Building or testing the workspace from the repository root compiles **only the
+8 engine crates** (`default-members` excludes the demo and the GPU crate):
 
 ```bash
 cd nova3d
 
-# Run the built-in showcase scene (writes render.png)
-cargo run --release
+# Build the engine library (no binary — it is a library)
+cargo build --release
 
+# Engine test suite
+cargo test --release                 # 255 tests, a few seconds
+cargo test --release -- --ignored    # heavy stress / benchmarks
+```
+
+Optional engine features: `gpu` (wgpu backend), `audio` (cpal output),
+`animated-gltf`, `image-formats`, `network`, `editor`.
+
+```bash
 # GPU backend (wgpu 22, requires the `gpu` feature) — see GPU_TESTING.md
 cargo run --release --features gpu --example gpu_demo
 
@@ -87,17 +107,39 @@ cargo run --release --example window_demo
 cargo run --release --features audio --example audio_demo
 
 # GPU shader validation without a GPU
-cargo run --example wgsl_check
+cargo run -p nova3d-gpu --example wgsl_check
+```
+
+## Build the demo (optional)
+
+The demo is the playable game layer. It is **not** built by default; opt in
+per command with `-p nova3d-demo`:
+
+```bash
+# Headless render of the showcase world (writes render.png by default)
+cargo run --release -p nova3d-demo --bin nova-demo
 
 # Custom resolution / output path
-cargo run --release -- --size 1280x720 --out scene.png
+cargo run --release -p nova3d-demo --bin nova-demo -- --size 1280x720 --out scene.png
 
 # Render a 36-frame orbiting turntable into frames/
-cargo run --release -- --frames 36
+cargo run --release -p nova3d-demo --bin nova-demo -- --frames 36
 
 # Render your own model
-cargo run --release -- path/to/model.obj --frames 24
+cargo run --release -p nova3d-demo --bin nova-demo -- path/to/model.obj --frames 24
+
+# Interactive technical demo (window, WASD + mouse look)
+cargo run --release -p nova3d-demo --example demo_tecnica_mvp
+# …or with the GPU backend
+cargo run --release -p nova3d-demo --features gpu --example demo_tecnica_mvp -- --gpu
+
+# Demo test suite (107 tests)
+cargo test --release -p nova3d-demo
 ```
+
+The demo's `gpu`/`audio` features forward to the engine's; the demo examples
+(`demo_tecnica_mvp`, `pathfinding_ascii`, `generar_sonidos_demo`) compile with
+their crate.
 
 > The default image formats are PNG and JPEG. Enable `image-formats` to restore the additional formats provided by the `image` crate.
 > The archive does not include the earlier `gpu_window`, `procgen_demo`, or `horror_playground` examples.
@@ -212,7 +254,7 @@ determinism** (golden FNV hash of the showcase frame). See
 [`TESTING.md`](docs/TESTING.md) for the full strategy.
 
 ```bash
-cargo test --release                 # ~40 tests, a few seconds
+cargo test --release                 # 255 tests, a few seconds
 cargo test --release -- --ignored    # heavy stress / benchmarks
 ```
 
@@ -225,7 +267,7 @@ You can **see what the engine renders from the terminal**, which is how we
 verify it is built correctly in CI/SSH/headless:
 
 ```bash
-cargo run --release -- --ascii --size 200x120   # ASCII preview + frame report
+cargo run --release -p nova3d-demo --bin nova-demo -- --ascii --size 200x120   # ASCII preview + frame report
 ```
 
 - `FrameReport` — coverage, content bbox, depth range, color variety.

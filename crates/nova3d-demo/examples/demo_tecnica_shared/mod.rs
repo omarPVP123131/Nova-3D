@@ -1,9 +1,9 @@
 //! Technical demo state, not general-purpose physics or game rules.
 #[allow(dead_code)] // The demo also compiles without the optional audio feature.
 pub mod sonido;
-use nova3d::flat_controller::{walk_delta, FlatWorld};
 use nova3d::math::Vec3;
 use nova3d::{primitives, Camera, Color, Light, Material, Object, Scene, Texture, Transform};
+use nova3d_demo::flat_controller::{walk_delta, FlatWorld};
 
 const RADIUS: f32 = 0.28;
 const SPEED: f32 = 2.4;
@@ -40,7 +40,7 @@ impl Default for Demo {
 }
 impl Demo {
     pub fn forward(&self) -> Vec3 {
-        nova3d::forward_dir(self.yaw, self.pitch)
+        nova3d_demo::forward_dir(self.yaw, self.pitch)
     }
     pub fn camera(&self, aspect: f32) -> Camera {
         let mut cam = Camera::new(

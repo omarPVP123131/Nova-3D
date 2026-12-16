@@ -4,10 +4,10 @@
 //! colliders and a ground plane, plus a walk/jump controller driven by `Input`.
 //! No external physics dependency — deterministic and headless-testable.
 
-use crate::ecs::{Entity, World};
 use crate::gameplay::FpsController;
-use nova3d_math::Vec3;
 use crate::{Input, Time, Transform};
+use nova3d::ecs::{Entity, World};
+use nova3d_math::Vec3;
 
 /// Linear velocity (m/s).
 #[derive(Clone, Copy, Debug, Default)]

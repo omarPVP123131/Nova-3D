@@ -2,8 +2,8 @@
 //! Embedded binary buffer only; no material/image decoding or renderer integration.
 //! Rejects unsupported cases instead of silently displaying a wrong model.
 use crate::animation_pose::{self, Interpolation, Key, LocalPose, NodeChannels, Track};
-use nova3d_math::{Mat4, Quat, Vec3};
 use gltf::{animation::util::ReadOutputs, buffer::Source, mesh::Mode, scene::Transform};
+use nova3d_math::{Mat4, Quat, Vec3};
 
 #[derive(Clone, Debug)]
 pub struct Node {
@@ -450,9 +450,13 @@ impl Asset {
     /// Build a mesh with positions and normals deformed on the CPU. The caller
     /// must apply `worlds[primitive.node]` when rendering. This is shared input
     /// for either renderer, not GPU skinning, and materials are not imported.
-    pub fn mesh(&self, primitive: usize, worlds: &[Mat4]) -> Result<nova3d_core::mesh::Mesh, String> {
-        use nova3d_math::Vec2;
+    pub fn mesh(
+        &self,
+        primitive: usize,
+        worlds: &[Mat4],
+    ) -> Result<nova3d_core::mesh::Mesh, String> {
         use nova3d_core::mesh::{Mesh, Vertex};
+        use nova3d_math::Vec2;
         let p = self
             .primitives
             .get(primitive)

@@ -2,7 +2,7 @@
 
 use nova3d::ecs::World;
 use nova3d::math::Vec3;
-use nova3d::{emit, particle_system, Particle, Time, Transform};
+use nova3d_demo::{emit, particle_system, Particle, Time, Transform};
 
 #[test]
 fn particles_emit_move_and_die() {

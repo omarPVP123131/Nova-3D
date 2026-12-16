@@ -3,10 +3,10 @@
 ## Getting Started (5 minutes)
 
 ```bash
-cargo run --release                      # render the showcase scene
-cargo run --release -- --ascii           # see it in the terminal
-cargo run --release -- --mode depth      # depth visualization
-cargo run --release -- --frames 36       # orbit animation
+cargo run --release -p nova3d-demo --bin nova-demo  # render the showcase scene
+cargo run --release -p nova3d-demo --bin nova-demo -- --ascii           # see it in the terminal
+cargo run --release -p nova3d-demo --bin nova-demo -- --mode depth      # depth visualization
+cargo run --release -p nova3d-demo --bin nova-demo -- --frames 36       # orbit animation
 ```
 
 ## Core Concepts

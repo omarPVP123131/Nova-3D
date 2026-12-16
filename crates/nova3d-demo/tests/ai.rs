@@ -1,9 +1,11 @@
 //! AI tests: behavior trees (control flow + integration) and steering (M9-135/129).
 
-use nova3d::ai::{action, arrive, flee, seek, BehaviorTree, BtStatus, Invert, Selector, Sequence};
 use nova3d::ecs::World;
 use nova3d::math::Vec3;
-use nova3d::{
+use nova3d_demo::ai::{
+    action, arrive, flee, seek, BehaviorTree, BtStatus, Invert, Selector, Sequence,
+};
+use nova3d_demo::{
     physics_collide, physics_integrate, BoxCollider, KinematicBody, Physics, Time, Transform,
     Velocity3D,
 };

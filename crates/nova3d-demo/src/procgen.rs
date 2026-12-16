@@ -13,11 +13,11 @@
 //! Determinismo total: la misma semilla produce exactamente el mismo mapa
 //! (verificado por test de hash).
 
+use crate::pathfinding::Grid;
 use nova3d_core::color::Color;
 use nova3d_core::material::Material;
-use nova3d_math::Vec3;
-use crate::pathfinding::Grid;
 use nova3d_core::primitives;
+use nova3d_math::Vec3;
 use nova3d_scene::scene::{Object, Scene, Transform};
 
 /// Rectángulo en coordenadas de celda (inclusivo).
@@ -208,7 +208,11 @@ impl Dungeon {
     /// Centro de la habitación más grande (spawn sugerido del jugador).
     pub fn spawn(&self) -> Vec3 {
         let fallback = Rect::new(0, 0, 1, 1);
-        let r = self.rooms.iter().max_by_key(|r| r.w * r.h).unwrap_or(&fallback);
+        let r = self
+            .rooms
+            .iter()
+            .max_by_key(|r| r.w * r.h)
+            .unwrap_or(&fallback);
         let (cx, cy) = r.center();
         cell_to_world(cx, cy, self.config.size)
     }
@@ -228,7 +232,9 @@ impl Dungeon {
     /// Verifica conectividad por flood fill (todas las celdas libres
     /// alcanzables desde el centro de la primera habitación).
     pub fn connected(&self) -> bool {
-        let Some(first) = self.rooms.first() else { return false };
+        let Some(first) = self.rooms.first() else {
+            return false;
+        };
         let (sx, sy) = first.center();
         let mut seen = vec![false; (self.grid.width * self.grid.height) as usize];
         let mut stack = vec![(sx, sy)];
@@ -243,11 +249,8 @@ impl Dungeon {
                 }
             }
         }
-        (0..self.grid.height).all(|y| {
-            (0..self.grid.width).all(|x| {
-                self.grid.blocked(x, y) || seen[idx(x, y)]
-            })
-        })
+        (0..self.grid.height)
+            .all(|y| (0..self.grid.width).all(|x| self.grid.blocked(x, y) || seen[idx(x, y)]))
     }
 }
 
@@ -272,12 +275,10 @@ pub fn merge_wall_rects(d: &Dungeon) -> Vec<Rect> {
     // macizo del borde no se modela — se ve igual y ahorra geometría).
     let relevant = |x: i32, y: i32| {
         blocked(x, y)
-            && [(1, 0), (-1, 0), (0, 1), (0, -1)]
-                .iter()
-                .any(|&(dx, dy)| {
-                    let (nx, ny) = (x + dx, y + dy);
-                    nx >= 0 && ny >= 0 && nx < size && ny < size && !blocked(nx, ny)
-                })
+            && [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(dx, dy)| {
+                let (nx, ny) = (x + dx, y + dy);
+                nx >= 0 && ny >= 0 && nx < size && ny < size && !blocked(nx, ny)
+            })
     };
 
     let mut rects = Vec::new();
@@ -287,10 +288,7 @@ pub fn merge_wall_rects(d: &Dungeon) -> Vec<Rect> {
             if relevant(x, y) && !used[(y * size + x) as usize] {
                 // Extender horizontalmente.
                 let mut w = 1;
-                while x + w < size
-                    && relevant(x + w, y)
-                    && !used[(y * size + (x + w)) as usize]
-                {
+                while x + w < size && relevant(x + w, y) && !used[(y * size + (x + w)) as usize] {
                     w += 1;
                 }
                 // Extender verticalmente mientras toda la fila quepa.
@@ -345,11 +343,8 @@ pub fn dungeon_scene(d: &Dungeon, wall_height: f32) -> Scene {
         Color::rgb(0.08, 0.08, 0.09),
     ));
     scene.add_object(
-        Object::new(
-            primitives::plane(floor_ext, floor_ext, 1, 1),
-            ceil_mat,
-        )
-        .with_transform(&Transform::at(Vec3::new(0.0, wall_height, 0.0))),
+        Object::new(primitives::plane(floor_ext, floor_ext, 1, 1), ceil_mat)
+            .with_transform(&Transform::at(Vec3::new(0.0, wall_height, 0.0))),
     );
 
     // Muros fusionados.
@@ -401,15 +396,27 @@ mod tests {
 
     #[test]
     fn misma_semilla_mismo_mapa() {
-        let a = dungeon(DungeonConfig { seed: 7, ..Default::default() });
-        let b = dungeon(DungeonConfig { seed: 7, ..Default::default() });
+        let a = dungeon(DungeonConfig {
+            seed: 7,
+            ..Default::default()
+        });
+        let b = dungeon(DungeonConfig {
+            seed: 7,
+            ..Default::default()
+        });
         assert_eq!(hash_map(&a), hash_map(&b));
     }
 
     #[test]
     fn semillas_distintas_mapas_distintos() {
-        let a = dungeon(DungeonConfig { seed: 7, ..Default::default() });
-        let b = dungeon(DungeonConfig { seed: 8, ..Default::default() });
+        let a = dungeon(DungeonConfig {
+            seed: 7,
+            ..Default::default()
+        });
+        let b = dungeon(DungeonConfig {
+            seed: 8,
+            ..Default::default()
+        });
         assert_ne!(hash_map(&a), hash_map(&b));
     }
 
@@ -429,7 +436,10 @@ mod tests {
         let d = dungeon(DungeonConfig::default());
         let size = d.config.size;
         for r in &d.rooms {
-            assert!(r.x >= 0 && r.y >= 0 && r.x + r.w <= size && r.y + r.h <= size, "room fuera: {r:?}");
+            assert!(
+                r.x >= 0 && r.y >= 0 && r.x + r.w <= size && r.y + r.h <= size,
+                "room fuera: {r:?}"
+            );
         }
     }
 
@@ -456,6 +466,9 @@ mod tests {
         let (x0, y0) = d.rooms.first().unwrap().center();
         let (x1, y1) = d.rooms.last().unwrap().center();
         let path = crate::pathfinding::astar(&d.grid, (x0, y0), (x1, y1));
-        assert!(path.is_some(), "A* debe conectar la primera con la última habitación");
+        assert!(
+            path.is_some(),
+            "A* debe conectar la primera con la última habitación"
+        );
     }
 }

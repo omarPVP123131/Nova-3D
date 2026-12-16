@@ -1,6 +1,6 @@
 //! A* visualization: build a maze, solve it, print the route as ASCII.
 
-use nova3d::{astar, grid_to_ascii, Grid};
+use nova3d_demo::{astar, grid_to_ascii, Grid};
 
 fn main() {
     let mut g = Grid::new(24, 12);

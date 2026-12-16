@@ -15,8 +15,8 @@
 
 use nova3d_core::color::Color;
 use nova3d_core::material::Material;
-use nova3d_math::{Quat, Vec3};
 use nova3d_core::primitives;
+use nova3d_math::{Quat, Vec3};
 use nova3d_scene::scene::{Object, Scene, Transform};
 
 /// Configuración del personaje.
@@ -117,9 +117,11 @@ impl ProceduralCharacter {
                 material.clone()
             };
             let base = scene.objects.len();
-            scene.add_object(Object::new(primitives::cube(1.0), mat).with_transform(&Transform::at(
-                Vec3::new(0.0, -50.0, 0.0), // bajo el mapa hasta el primer animate()
-            )));
+            scene.add_object(Object::new(primitives::cube(1.0), mat).with_transform(
+                &Transform::at(
+                    Vec3::new(0.0, -50.0, 0.0), // bajo el mapa hasta el primer animate()
+                ),
+            ));
             slots[i] = base;
         }
 
@@ -195,7 +197,11 @@ impl ProceduralCharacter {
             let up = Vec3::UP;
             let axis = up.cross(dir);
             let rot = if axis.length_sq() < 1e-6 {
-                if dir.y >= 0.0 { Quat::default() } else { Quat::from_axis_angle(Vec3::FORWARD, std::f32::consts::PI) }
+                if dir.y >= 0.0 {
+                    Quat::default()
+                } else {
+                    Quat::from_axis_angle(Vec3::FORWARD, std::f32::consts::PI)
+                }
             } else {
                 Quat::from_axis_angle(axis.normalize(), up.dot(dir).clamp(-1.0, 1.0).acos())
             };
@@ -207,17 +213,26 @@ impl ProceduralCharacter {
 
         // ---- Piernas (pivotes en caderas) ----
         for &(side_sign, thigh_pitch, knee, thigh_slot, shin_slot) in &[
-            (-1.0f32, thigh_pitch_l, knee_l, self.slots[9], self.slots[11]),
+            (
+                -1.0f32,
+                thigh_pitch_l,
+                knee_l,
+                self.slots[9],
+                self.slots[11],
+            ),
             (1.0, thigh_pitch_r, knee_r, self.slots[10], self.slots[12]),
         ] {
             let hip = world(Vec3::new(side_sign * half_w * 0.62, hip_y, 0.0));
             let q_thigh = yaw.mul(Quat::from_axis_angle(Vec3::RIGHT, -thigh_pitch));
-            let knee_pos = hip + q_thigh.to_mat4().transform_point(Vec3::new(0.0, -thigh_l, 0.0));
-            let q_shin = yaw.mul(Quat::from_axis_angle(
-                Vec3::RIGHT,
-                -(thigh_pitch + knee),
-            ));
-            let ankle = knee_pos + q_shin.to_mat4().transform_point(Vec3::new(0.0, -shin_l, 0.0));
+            let knee_pos = hip
+                + q_thigh
+                    .to_mat4()
+                    .transform_point(Vec3::new(0.0, -thigh_l, 0.0));
+            let q_shin = yaw.mul(Quat::from_axis_angle(Vec3::RIGHT, -(thigh_pitch + knee)));
+            let ankle = knee_pos
+                + q_shin
+                    .to_mat4()
+                    .transform_point(Vec3::new(0.0, -shin_l, 0.0));
             bone(scene, thigh_slot, hip, knee_pos, thick);
             bone(scene, shin_slot, knee_pos, ankle, thick * 0.8);
         }
@@ -233,11 +248,15 @@ impl ProceduralCharacter {
                 0.0,
             ));
             let q_upper = yaw.mul(Quat::from_axis_angle(Vec3::RIGHT, arm_pitch));
-            let elbow_pos =
-                shoulder + q_upper.to_mat4().transform_point(Vec3::new(0.0, -upper_arm_l, 0.0));
+            let elbow_pos = shoulder
+                + q_upper
+                    .to_mat4()
+                    .transform_point(Vec3::new(0.0, -upper_arm_l, 0.0));
             let q_fore = yaw.mul(Quat::from_axis_angle(Vec3::RIGHT, arm_pitch + elbow_bend));
-            let wrist =
-                elbow_pos + q_fore.to_mat4().transform_point(Vec3::new(0.0, -forearm_l, 0.0));
+            let wrist = elbow_pos
+                + q_fore
+                    .to_mat4()
+                    .transform_point(Vec3::new(0.0, -forearm_l, 0.0));
             bone(scene, upper_slot, shoulder, elbow_pos, thick * 0.85);
             bone(scene, fore_slot, elbow_pos, wrist, thick * 0.7);
         }
@@ -259,23 +278,16 @@ impl ProceduralCharacter {
         // Cabeza: cubo con leve giro al caminar.
         let head_yaw = (cycle * 0.5).sin() * 0.08 * amp;
         let head_rot = yaw.mul(Quat::from_axis_angle(Vec3::UP, head_yaw));
-        scene.objects[self.slots[2]].transform = Transform::at(world(Vec3::new(
-                0.0,
-                head_center_y,
-                0.0,
-            )))
-            .with_rotation(head_rot)
-            .with_scale(Vec3::new(head_l * 0.78, head_l, head_l * 0.80))
-            .to_matrix();
+        scene.objects[self.slots[2]].transform =
+            Transform::at(world(Vec3::new(0.0, head_center_y, 0.0)))
+                .with_rotation(head_rot)
+                .with_scale(Vec3::new(head_l * 0.78, head_l, head_l * 0.80))
+                .to_matrix();
 
         // Ojos: dos cubitos oscuros al frente de la cabeza.
         let eye_fw = head_l * 0.38;
         for &(slot, side) in &[(self.slots[3], -0.5f32), (self.slots[4], 0.5f32)] {
-            let local = Vec3::new(
-                side * head_l * 0.18,
-                head_center_y + head_l * 0.05,
-                eye_fw,
-            );
+            let local = Vec3::new(side * head_l * 0.18, head_center_y + head_l * 0.05, eye_fw);
             let eye_pos = self.position + head_rot.to_mat4().transform_point(local);
             scene.objects[slot].transform = Transform::at(eye_pos)
                 .with_rotation(head_rot)
@@ -328,7 +340,10 @@ mod tests {
         let a = pos(&s.objects[c.part_indices()[9]]);
         c.animate(&mut s, 0.25 / c.config.step_freq, 1.0); // media fase ≈ contrafase
         let b = pos(&s.objects[c.part_indices()[9]]);
-        assert!((a.z - b.z).abs() > 0.02 || (a.x - b.x).abs() > 0.02, "la pierna no se mueve");
+        assert!(
+            (a.z - b.z).abs() > 0.02 || (a.x - b.x).abs() > 0.02,
+            "la pierna no se mueve"
+        );
     }
 
     #[test]
